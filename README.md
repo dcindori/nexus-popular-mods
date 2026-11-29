@@ -2,6 +2,18 @@
 
 Most downloaded Nexus Mods mods over any date range, for any game. Inspired by [steadb.com](https://steadb.com) (Nexus Mods stats).
 
+## Why this exists
+
+Nexus can't answer "what are people downloading this week?"
+
+| | Nexus: [sort by downloads, past 7 days](https://www.nexusmods.com/games/starfield/mods?sort=downloads&timeRange=7) | This tool: `index.html#starfield`, last 7 days |
+|---|---|---|
+| Which mods | Only mods **uploaded** in the past 7 days | Every mod, uploaded any time |
+| Ranked by | Their downloads so far | Downloads **received** in those 7 days |
+| Answers | "What's new and doing well?" | "What is everyone downloading right now?" |
+
+On Nexus, `timeRange=7` filters by upload date. A mod uploaded last year that got 18,000 downloads last week never shows up there, because it wasn't uploaded last week. Here it ranks by that week's 18,000, next to this week's new releases.
+
 Runs fully in the browser (`index.html`), no API key, no backend. `nexus_top.py` is the same algorithm as a CLI.
 
 ## Data sources (all public)
@@ -31,9 +43,19 @@ So before each batch:
 
 The result is **exact**, but only a few thousand of e.g. ~34k Cyberpunk mods get fetched. Wider windows and bigger N raise the cutoff later, so they scan more.
 
+### Excluding libraries
+
+With **Libraries: Exclude** selected before fetching, frameworks and resources (ArchiveXL, Cyber Engine Tweaks, SKSE...) are left out of the ranking, and you still get N mods.
+
+- "Required by" = `modRequirements.modsRequiringThisMod.totalCount` from the GraphQL API: how many other mods declare it as a requirement. NexusDB's "Built on" list uses the same count.
+- Library = required by 100+ mods, or by 10+ mods and in a resource/utility/framework category. (A vehicle overhaul with 28 add-ons is not a library.)
+- The cutoff becomes the Nth best **non-library**, so the scan runs until N of them are found. Only mods that could make the list get classified (50 per request), and flags are cached for the day.
+
+With **Include**, library mods get a cyan border and a LIBRARY badge. The results toolbar can then **show**, **dim** or **hide** them without fetching again. Hiding keeps the original ranks and does not refill the list; use Exclude for a full N non-libraries.
+
 Other stops:
 
-- **Stop button**: ranking is partial (only the most-downloaded mods were checked); the status line says so.
+- **Stop button**: ranking is partial (only the most-downloaded mods were checked); the status line says "Ranking is partial".
 - **End of list**: every mod was checked.
 
 ## Caching

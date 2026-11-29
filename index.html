@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Nexus Mod Charts</title>
 <style>
 :root {
   --bg: #0d0f12; --panel: #161a20; --panel2: #1d222a; --line: #2a313b; --line-strong: #3a434f;
   --text: #e8ebef; --muted: #8d97a5; --accent: #f3e600; --accent-ink: #111;
-  --cyan: #3ad0e6; --new: #ff4d6d; --new-ink: #111; --accent-text: #f3e600; --focus: #f3e600;
+  --cyan: #3ad0e6; --lib: #3ad0e6; --lib-ink: #0b1a1d; --new: #ff4d6d; --new-ink: #111; --accent-text: #f3e600; --focus: #f3e600;
   --shadow: 0 10px 28px -12px rgba(0,0,0,.7);
   --r: 10px; --ease: cubic-bezier(.16, 1, .3, 1);
   color-scheme: dark;
@@ -17,7 +17,7 @@
   :root:not([data-theme="dark"]) {
     --bg: #f4f5f7; --panel: #fff; --panel2: #eef0f3; --line: #dde1e6; --line-strong: #c3c9d1;
     --text: #161a20; --muted: #5d6673; --accent: #d9c700; --accent-ink: #111;
-    --cyan: #0b8fa3; --new: #d63355; --new-ink: #fff; --accent-text: #6b6200; --focus: #6b6200;
+    --cyan: #0b8fa3; --lib: #087a8b; --lib-ink: #fff; --new: #d63355; --new-ink: #fff; --accent-text: #6b6200; --focus: #6b6200;
     --shadow: 0 10px 24px -14px rgba(20,26,32,.35);
     color-scheme: light;
   }
@@ -42,14 +42,14 @@ header { margin-bottom: 20px; }
 h1 { margin: 0; font-size: 30px; line-height: 1.15; letter-spacing: -.02em; text-wrap: balance; }
 h1:focus { outline: none; }
 h1 .accent { color: var(--accent-text); }
-.sub { color: var(--muted); margin: 6px 0 0; font-variant-numeric: tabular-nums; }
 
 /* ---------- Query panel ---------- */
 .query { display: grid; gap: 12px 10px; align-items: end; background: var(--panel); border: 1px solid var(--line);
   border-radius: 12px; padding: 14px;
-  grid-template-columns: minmax(220px, 1.6fr) minmax(140px, 1fr) minmax(140px, 1fr) minmax(140px, 1fr) minmax(84px, .5fr) auto; }
+  grid-template-columns: minmax(220px, 1.6fr) minmax(140px, 1fr) minmax(140px, 1fr) minmax(140px, 1fr) minmax(84px, .5fr) minmax(176px, .8fr) auto; }
 .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.field > label { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+img { max-width: 100%; }
+.field > label, .field > .flabel { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
 .actions { display: flex; gap: 8px; }
 select, input[type=search], input[type=date], button, .btn {
   font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line);
@@ -63,7 +63,9 @@ select { appearance: none; -webkit-appearance: none; cursor: pointer; padding-ri
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238d97a5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 12px center; background-size: 16px; }
 select option { background: var(--panel); color: var(--text); }
-input[type=date] { padding-right: 10px; font-variant-numeric: tabular-nums; }
+/* iOS gives date inputs an intrinsic min width that ignores width:100% and pushes the grid off-screen. */
+input[type=date] { -webkit-appearance: none; appearance: none; display: block; padding-right: 10px; font-variant-numeric: tabular-nums; }
+input[type=date]::-webkit-date-and-time-value { text-align: left; }
 input[type=date]::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .6; padding: 4px; margin-right: -2px; border-radius: 4px;
   transition: opacity .15s, background-color .15s; }
 input[type=date]::-webkit-calendar-picker-indicator:hover { opacity: 1; background-color: var(--panel2); }
@@ -79,6 +81,17 @@ button:disabled, input:disabled, select:disabled, .btn.disabled { opacity: .5; c
 .btn.disabled { pointer-events: none; }
 input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 input[type=file]:focus-visible + .btn { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ---------- Segmented control (libraries) ---------- */
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; height: 40px; padding: 3px; margin: 0; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--bg); }
+.seg label { position: relative; display: grid; place-items: center; border-radius: 5px; font-size: 14px; font-weight: 600;
+  color: var(--muted); cursor: pointer; white-space: nowrap; transition: background-color .15s, color .15s, box-shadow .15s; }
+.seg label:hover { color: var(--text); }
+.seg input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.seg label:has(input:checked) { background: var(--panel2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.seg label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
+.seg label:has(input:disabled) { opacity: .5; cursor: not-allowed; }
 
 /* ---------- Game combobox ---------- */
 .combo { position: relative; }
@@ -134,8 +147,8 @@ input[type=file]:focus-visible + .btn { outline: 2px solid var(--focus); outline
 .count { margin-left: auto; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ---------- Cards ---------- */
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
-.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr)); gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; min-width: 0;
   display: flex; flex-direction: column; transition: transform .2s var(--ease), border-color .2s, box-shadow .2s;
   content-visibility: auto; contain-intrinsic-size: auto 420px; }
 .card:hover { transform: translateY(-2px); border-color: var(--line-strong); box-shadow: var(--shadow); }
@@ -153,6 +166,15 @@ input[type=file]:focus-visible + .btn { outline: 2px solid var(--focus); outline
 .badge { font-size: 11px; font-weight: 700; letter-spacing: .05em; padding: 3px 7px; border-radius: 5px;
   background: rgba(10,12,15,.78); color: #fff; }
 .badge.new { background: var(--new); color: var(--new-ink); }
+.badge.lib { display: inline-flex; align-items: center; gap: 4px; background: var(--lib); color: var(--lib-ink); }
+.badge.lib .icon { font-size: 12px; stroke-width: 2.4; }
+/* Library mods: tinted frame + badge, and the "required by" count picks up the same hue. */
+.card.is-lib { border-color: color-mix(in srgb, var(--lib) 55%, var(--line)); }
+.card.is-lib:hover { border-color: var(--lib); }
+.card.is-lib .minor .req { color: var(--lib); }
+/* "Dim" view: libraries stay in place but recede; hover or keyboard focus brings one back. */
+.dim-libs .card.is-lib { opacity: .4; filter: saturate(.3); transition: opacity .2s var(--ease), filter .2s var(--ease), transform .2s var(--ease), border-color .2s, box-shadow .2s; }
+.dim-libs .card.is-lib:hover, .dim-libs .card.is-lib:focus-within { opacity: 1; filter: none; }
 .body { padding: 14px 16px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .name { font-weight: 700; font-size: 17px; line-height: 1.25; text-decoration: none; text-wrap: pretty; }
 .name:hover { color: var(--accent-text); text-decoration: underline; text-decoration-thickness: 1px; }
@@ -203,25 +225,29 @@ footer p { margin: 0; max-width: 110ch; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1100px) {
-  .query { grid-template-columns: repeat(6, 1fr); }
+  .query { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .query .f-game { grid-column: 1 / -1; }
   .query .f-preset, .query .f-from, .query .f-to { grid-column: span 2; }
-  .query .f-top { grid-column: span 2; }
-  .query .actions { grid-column: span 4; }
+  .query .f-top, .query .f-lib { grid-column: span 2; }
+  .query .actions { grid-column: span 2; }
   .query .actions > * { flex: 1; }
 }
 @media (max-width: 640px) {
   .wrap { padding: 20px 16px 88px; }
   h1 { font-size: 24px; }
-  .query { grid-template-columns: 1fr 1fr; padding: 12px; }
+  .query { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px; }
   .query .f-game, .query .actions { grid-column: 1 / -1; }
   .query .f-preset, .query .f-top, .query .f-from, .query .f-to { grid-column: span 1; }
   .query .f-preset { order: 1; } .query .f-top { order: 2; } .query .f-from { order: 3; } .query .f-to { order: 4; }
-  .query .actions { order: 5; }
+  .query .f-lib { order: 5; grid-column: 1 / -1; }
+  .query .actions { order: 6; }
   .toolbar { position: static; padding-top: 0; }
   .toolbar select { flex: 1 1 100%; }
-  .grid { grid-template-columns: 1fr; }
-  .to-top { right: 16px; bottom: 16px; }
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  /* Safari's bottom bar covers anything pinned to the bottom edge, so on phones it drops in from the top. */
+  .to-top { right: 12px; bottom: auto; top: calc(12px + env(safe-area-inset-top)); width: 44px; height: 44px;
+    transform: translateY(-12px) scale(.9); }
+  .to-top.show { transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation: none !important; }
@@ -231,6 +257,7 @@ footer p { margin: 0; max-width: 110ch; }
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
+  <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M10 3h4v3a2 2 0 1 0 4 0h0v4h-3a2 2 0 1 0 0 4h3v4a2 2 0 0 1-2 2h-4v-3a2 2 0 1 0-4 0v3H4a1 1 0 0 1-1-1v-5h3a2 2 0 1 0 0-4H3V5a2 2 0 0 1 2-2Z"/></symbol>
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/></symbol>
   <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
@@ -242,7 +269,6 @@ footer p { margin: 0; max-width: 110ch; }
 <div class="wrap">
   <header>
     <h1 id="top-heading" tabindex="-1"><span id="gameName" class="gname">Loading…</span> <span class="accent">Top Mods</span></h1>
-    <p class="sub" id="window">Most downloaded on Nexus Mods in the selected date range</p>
   </header>
 
   <section class="query" aria-label="Ranking options">
@@ -270,6 +296,13 @@ footer p { margin: 0; max-width: 110ch; }
       <label for="top">Show top</label>
       <select id="top"><option>25</option><option selected>50</option><option>100</option><option>250</option><option>500</option></select>
     </div>
+    <div class="field f-lib" title="Libraries are frameworks and resources other mods require: 100+ mods require it, or 10+ and it is in a resource or utility category">
+      <span class="flabel" id="libLabel">Libraries</span>
+      <div class="seg" role="radiogroup" aria-labelledby="libLabel">
+        <label><input type="radio" name="lib" value="include" checked>Include</label>
+        <label><input type="radio" name="lib" value="exclude">Exclude</label>
+      </div>
+    </div>
     <div class="actions">
       <button class="primary" id="run" type="button">Fetch live</button>
       <input type="file" id="csv" accept=".csv,text/csv">
@@ -295,6 +328,11 @@ footer p { margin: 0; max-width: 110ch; }
       <option value="new">Sort: newest</option>
       <option value="updated">Sort: last updated</option>
     </select>
+    <select id="libview" aria-label="Library mods" hidden>
+      <option value="show">Libraries: show</option>
+      <option value="dim">Libraries: dim</option>
+      <option value="hide">Libraries: hide</option>
+    </select>
     <label class="toggle"><input type="checkbox" id="adult" checked role="switch"> Blur adult</label>
     <span class="count" id="count"></span>
   </div>
@@ -306,7 +344,7 @@ footer p { margin: 0; max-width: 110ch; }
       <p class="hint">Or load / drop a CSV from <code>nexus_top.py</code> (<code>reports/top_7d_….csv</code>).</p>
     </div>
   </main>
-  <footer><p>Switch games with the picker or the URL hash, e.g. <code>index.html#fallout4</code>. Data: staticstats.nexusmods.com (daily download counts) + api.nexusmods.com GraphQL (names, images). The newest Nexus day is partial, so the window ends the day before it.</p></footer>
+  <footer><p>Data from Nexus Mods public stats. The newest day is partial, so ranges end the day before it.</p></footer>
 </div>
 
 <button class="to-top" id="toTop" type="button" aria-label="Back to top" title="Back to top" tabindex="-1"><svg class="icon"><use href="#i-up"/></svg></button>
@@ -324,6 +362,8 @@ const bucket = arr => { if (arr.length <= SPARK_POINTS) return arr;
   const n = SPARK_POINTS, out = new Array(n).fill(0); arr.forEach((v, i) => out[Math.floor(i * n / arr.length)] += v); return out; };
 
 const $ = id => document.getElementById(id);
+const libRadios = () => document.querySelectorAll("input[name=lib]");
+const excludeLibs = () => document.querySelector("input[name=lib]:checked").value === "exclude";
 const fmt = n => n == null ? "–" : n.toLocaleString("en-US");
 const short = n => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1) + "k" : String(n);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -367,11 +407,51 @@ async function pool(items, fn, n = WORKERS) {
   return out;
 }
 
+// "Required by" = how many other mods list this one as a requirement, as their authors declare them.
+// NexusDB's "Built on" list ranks by the same count. A popular mod with add-ons (e.g. a vehicle overhaul
+// with 28 addons) is not a library, so we also need a resource-type category, unless the count is huge.
+const LIB_MIN = 10, LIB_ANY = 100;
+const LIB_CAT = /resource|framework|librar|utilit|tool|dependenc|api|script extender/i;
+const requiredBy = m => m.meta.modRequirements?.modsRequiringThisMod?.totalCount || 0;
+const nodeIsLibrary = n => { const k = n?.modRequirements?.modsRequiringThisMod?.totalCount || 0;
+  return k >= LIB_ANY || (k >= LIB_MIN && LIB_CAT.test(n?.modCategory?.name || "")); };
+
+// Library flags per game, cached for the day (a few bytes per mod). Looked up lazily, 50 mods per request.
+async function classify(ids, libs) {
+  const todo = ids.filter(id => libs[id] == null);
+  const q = `query($ids:[CompositeDomainWithIdInput!]!){legacyModsByDomain(ids:$ids, count:50){nodes{
+    modId modCategory{name} modRequirements{modsRequiringThisMod{totalCount}}}}}`;
+  const chunks = [];
+  for (let i = 0; i < todo.length; i += 50) chunks.push(todo.slice(i, i + 50));
+  await pool(chunks, async chunk => {
+    const d = await getJSON(GQL, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ query: q, variables: { ids: chunk.map(modId => ({ gameDomain: GAME.domainName, modId })) } }) });
+    const got = {};
+    for (const n of d.data.legacyModsByDomain.nodes) got[n.modId] = nodeIsLibrary(n) ? 1 : 0;
+    for (const id of chunk) libs[id] = got[id] ?? 0;   // removed/hidden mods: not a library
+  }, 4);
+}
+
+// Best topN among non-libraries. Only mods that could make the list get classified.
+async function topNonLibraries(results, topN, libs) {
+  const sorted = [...results].sort((a, b) => b.dl - a.dl);
+  for (;;) {
+    const pick = [], unknown = [];
+    for (const r of sorted) {
+      if (pick.length + unknown.length >= topN) break;
+      if (libs[r.id] == null) unknown.push(r.id); else if (!libs[r.id]) pick.push(r);
+    }
+    if (!unknown.length) return pick;
+    await classify(unknown, libs);
+  }
+}
+
 async function metadata(ids) {
   const out = {};
   const q = `query($ids:[CompositeDomainWithIdInput!]!){legacyModsByDomain(ids:$ids, count:50){nodes{
     modId name summary author createdAt updatedAt version endorsements adultContent
-    thumbnailLargeUrl thumbnailUrl pictureUrl modCategory{name}}}}`;
+    thumbnailLargeUrl thumbnailUrl pictureUrl modCategory{name}
+    modRequirements{modsRequiringThisMod{totalCount}}}}}`;
   const chunks = [];
   for (let i = 0; i < ids.length; i += 50) chunks.push(ids.slice(i, i + 50));
   await pool(chunks, async chunk => {
@@ -403,7 +483,7 @@ let stopRequested = false;
 
 // ---------- Live mode: same exact algorithm as nexus_top.py ----------
 async function runLive() {
-  const topN = +$("top").value;
+  const topN = +$("top").value, noLib = excludeLibs();
   let start = $("from").value, end = $("to").value;
   if (!start || !end) return status("Pick a from and to date.");
   if (start > end) [start, end] = [end, start];
@@ -424,10 +504,15 @@ async function runLive() {
     const cache = store.get(cacheKey) || {};
     const spark = {};
     const results = [];
+    const libKey = `nx:lib:${game.id}:${new Date().toISOString().slice(0, 10)}`;
+    const libs = noLib ? store.get(libKey) || {} : null;
+    // With libraries excluded, the cutoff is the Nth best NON-library, so the scan runs until N of them are found.
+    const best = async () => noLib ? topNonLibraries(results, topN, libs) : [...results].sort((a, b) => b.dl - a.dl).slice(0, topN);
     let checked = 0;
     for (let i = 0; i < totals.length; i += BATCH) {
       const batch = totals.slice(i, i + BATCH);
-      const cutoff = results.length >= topN ? results.map(r => r.dl).sort((a, b) => b - a)[topN - 1] : 0;
+      const cur = results.length >= topN ? await best() : [];
+      const cutoff = cur.length >= topN ? cur[topN - 1].dl : 0;
       if (batch[0].total < cutoff || stopRequested) break;
       const rows = await pool(batch, async m => {
         if (cache[m.id] == null) {
@@ -439,10 +524,12 @@ async function runLive() {
       results.push(...rows);
       checked += batch.length;
       const est = Math.max(checked + BATCH, Math.min(totals.length, checked * 1.3));
-      status(`Scanned ${fmt(checked)} mods (stops once no remaining mod can enter the top ${topN})…`, checked / est);
+      status(`Scanned ${fmt(checked)} mods…`, checked / est);
     }
     store.set(cacheKey, cache);
-    const top = results.sort((a, b) => b.dl - a.dl).slice(0, topN);
+    const top = await best();
+    if (noLib) store.set(libKey, libs);
+    const libsSkipped = noLib ? results.filter(r => libs[r.id] === 1 && r.dl >= (top.at(-1)?.dl ?? 0)).length : 0;
     const missing = top.filter(m => !spark[m.id]);
     if (missing.length) {
       status(`Fetching trend for ${missing.length} cached mods…`, 0.95);
@@ -453,8 +540,8 @@ async function runLive() {
     status(`Fetching names and images for ${top.length} mods…`, 0.97);
     await finish(top, days, start, end);
     status(stopRequested
-      ? `Stopped after ${fmt(checked)} mods. Ranking is partial (only the most-downloaded mods were checked).`
-      : `Done. Scanned ${fmt(checked)} of ${fmt(totals.length)} mods. Same range today = instant re-run.`);
+      ? `Stopped after ${fmt(checked)} mods. Ranking is partial.`
+      : `Done. Scanned ${fmt(checked)} of ${fmt(totals.length)} mods${noLib ? `, skipped ${fmt(libsSkipped)} libraries` : ""}.`);
   } catch (e) {
     status("Failed: " + e.message, null, true);
     if (!state.mods.length) emptyForGame();
@@ -486,7 +573,14 @@ async function loadCSV(file) {
     if (iDl < 0 || iId < 0) throw new Error("Not a nexus_top.py report (needs downloads_Nd and mod_id columns)");
     const days = +(head[iDl].match(/(\d+)d/) || [, 7])[1];
     const m = file.name.match(/(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})/);
-    const mods = rows.map(r => ({ id: +r[iId], dl: +r[iDl], total: +r[iTot], csvName: r[iName], csvUp: r[iUp] }));
+    let mods = rows.map(r => ({ id: +r[iId], dl: +r[iDl], total: +r[iTot], csvName: r[iName], csvUp: r[iUp] }));
+    // A report has a fixed list, so excluding libraries here can only shrink it (no refill).
+    let csvLibs = 0;
+    if (excludeLibs()) {
+      status("Checking which mods are libraries…", 0.1);
+      const libs = {}; await classify(mods.map(m => m.id), libs);
+      csvLibs = mods.length; mods = mods.filter(m => !libs[m.id]); csvLibs -= mods.length;
+    }
 
     let start, end;
     if (m) [, start, end] = m;
@@ -501,7 +595,7 @@ async function loadCSV(file) {
     mods.forEach((m, k) => m.daily = bucket(window.map(d => counts[k][d] || 0)));
     status("Fetching names and images…", 0.8);
     await finish(mods, days, start, end);
-    status(`Showing ${file.name}.`);
+    status(`Showing ${file.name}${csvLibs ? ` without ${csvLibs} libraries (a CSV cannot be refilled; run Fetch live for a full top list)` : ""}.`);
   } catch (e) { status("CSV failed: " + e.message, null, true); if (!state.mods.length) emptyForGame(); }
 }
 
@@ -510,7 +604,6 @@ async function finish(mods, days, start, end) {
   const meta = await metadata(mods.map(m => m.id));
   mods.forEach((m, i) => { m.rank = i + 1; m.meta = meta[m.id] || {}; });
   state = { mods, days, start, end, maxDl: Math.max(1, ...mods.map(m => m.dl)) };
-  $("window").textContent = `Top ${mods.length} ${GAME.name} mods on Nexus · ${days} day${days > 1 ? "s" : ""} · ${start} → ${end}`;
   const cats = [...new Set(mods.map(m => m.meta.modCategory?.name).filter(Boolean))].sort();
   $("cat").innerHTML = `<option value="">All categories</option>` + cats.map(c => `<option>${esc(c)}</option>`).join("");
   $("toolbar").hidden = false;
@@ -548,13 +641,14 @@ function cardHTML(m, i) {
   const name = x.name || m.csvName || `Mod ${m.id}`;
   const created = (x.createdAt || m.csvUp || "").slice(0, 10);
   const isNew = created && created >= state.start;
+  const lib = nodeIsLibrary(x);
   const img = x.thumbnailLargeUrl || x.pictureUrl || x.thumbnailUrl;
   const load = i < 4 ? `loading="eager" fetchpriority="high"` : `loading="lazy"`;   // first row is the LCP
-  return `<article class="card">
+  return `<article class="card${lib ? " is-lib" : ""}">
       <a class="thumb${x.adultContent ? " adult" : ""}${img ? "" : " broken"}" href="${url}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">
         ${img ? `<img src="${esc(img)}" alt="" ${load} decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('broken')">` : ""}<span class="noimg">${icon("image")}</span>
         <span class="rank${m.rank <= 3 ? " podium" : ""}">#${m.rank}</span>
-        <span class="badges">${isNew ? `<span class="badge new">NEW</span>` : ""}${x.adultContent ? `<span class="badge">18+</span>` : ""}</span>
+        <span class="badges">${lib ? `<span class="badge lib">${icon("puzzle")}LIBRARY</span>` : ""}${isNew ? `<span class="badge new">NEW</span>` : ""}${x.adultContent ? `<span class="badge">18+</span>` : ""}</span>
       </a>
       <div class="body">
         <a class="name" href="${url}" target="_blank" rel="noopener"><span class="sr">Rank ${m.rank}: </span>${esc(name)}</a>
@@ -564,7 +658,7 @@ function cardHTML(m, i) {
           <div class="dl">${fmt(m.dl)}<small>downloads in ${state.days} day${state.days > 1 ? "s" : ""}</small></div>
           ${spark(m.daily, state.start)}
           <div class="bar" title="${(m.dl / state.maxDl * 100).toFixed(0)}% of #1"><div style="width:${(m.dl / state.maxDl * 100).toFixed(1)}%"></div></div>
-          <div class="minor"><span title="All-time downloads">${icon("download")}${short(m.total)} total</span><span title="Endorsements">${icon("heart")}${short(x.endorsements || 0)}</span><span title="Uploaded">${icon("cal")}${esc(created || "?")}</span></div>
+          <div class="minor"><span title="All-time downloads">${icon("download")}${short(m.total)} total</span><span title="Endorsements">${icon("heart")}${short(x.endorsements || 0)}</span>${requiredBy(m) ? `<span class="req" title="Required by ${fmt(requiredBy(m))} other mods">${icon("puzzle")}${short(requiredBy(m))}</span>` : ""}<span title="Uploaded">${icon("cal")}${esc(created || "?")}</span></div>
         </div>
       </div>
     </article>`;
@@ -580,15 +674,19 @@ function buildCards() {
   grid.innerHTML = state.mods.map(cardHTML).join("");
   state.mods.forEach((m, i) => {
     m.el = grid.children[i];
+    m.lib = m.el.classList.contains("is-lib");
     m.hay = [m.meta.name, m.csvName, m.meta.author, m.meta.summary].join(" ").toLowerCase();
   });
-  noMatch.querySelector("button").onclick = () => { $("q").value = ""; $("cat").value = ""; render(); $("q").focus(); };
+  noMatch.querySelector("button").onclick = () => { $("q").value = ""; $("cat").value = ""; $("libview").value = "show"; render(); $("q").focus(); };
   view = { mods: state.mods, grid, noMatch };
 }
 
 function render() {
   if (view.mods !== state.mods || !view.grid.isConnected) buildCards();
   const q = $("q").value.trim().toLowerCase(), cat = $("cat").value, sort = $("sort").value;
+  const libTotal = state.mods.filter(m => m.lib).length;
+  $("libview").hidden = !libTotal;   // nothing to hide or dim after an "Exclude" run
+  const libView = libTotal ? $("libview").value : "show";
   const key = {
     rank: m => -m.dl, total: m => -m.total, endorse: m => -(m.meta.endorsements || 0),
     new: m => -Date.parse(m.meta.createdAt || m.csvUp || 0), updated: m => -Date.parse(m.meta.updatedAt || 0),
@@ -596,15 +694,19 @@ function render() {
   const ordered = [...state.mods].sort((a, b) => key(a) - key(b));
   let shown = 0;
   for (const m of state.mods) {
-    const hide = (cat && m.meta.modCategory?.name !== cat) || (q && !m.hay.includes(q));
+    const hide = (cat && m.meta.modCategory?.name !== cat) || (q && !m.hay.includes(q)) || (libView === "hide" && m.lib);
     if (m.el.hidden !== hide) m.el.hidden = hide;
     if (!hide) shown++;
   }
   const { grid, noMatch } = view;
   if (ordered.some((m, i) => grid.children[i] !== m.el)) grid.append(...ordered.map(m => m.el));
   grid.classList.toggle("blur-adult", $("adult").checked);
+  grid.classList.toggle("dim-libs", libView === "dim");
   grid.hidden = !shown; noMatch.hidden = !!shown;
-  $("count").textContent = shown === state.mods.length ? `${fmt(shown)} mods` : `Showing ${fmt(shown)} of ${fmt(state.mods.length)}`;
+  const libs = libView === "hide" ? libTotal : state.mods.filter(m => m.lib && !m.el.hidden).length;
+  const noun = n => `${n} ${n > 1 ? "libraries" : "library"}`;
+  $("count").textContent = (shown === state.mods.length ? `${fmt(shown)} mods` : `Showing ${fmt(shown)} of ${fmt(state.mods.length)}`)
+    + (libs ? ` · ${noun(libs)}${libView === "hide" ? " hidden" : libView === "dim" ? " dimmed" : ""}` : "");
 }
 
 // ---------- Wiring ----------
@@ -620,6 +722,7 @@ const GAME_FIELDS = "id name domainName modCount";
 
 function setPickerDisabled(v) {
   ["game", "gameChev", "csv", "from", "to", "preset", "top"].forEach(id => $(id).disabled = v);
+  libRadios().forEach(r => r.disabled = v);
   $("csvBtn").classList.toggle("disabled", v);
   if (v) closeGames();
 }
@@ -730,7 +833,6 @@ async function selectGame(g) {
   history.replaceState(null, "", "#" + g.domainName);
   state.mods = []; $("toolbar").hidden = true;
   emptyForGame();
-  $("window").textContent = "Most downloaded on Nexus Mods in the selected date range";
   status("Checking latest stats day…");
   try {
     // Newest Nexus day is partial, so the latest selectable day is the one before it.
@@ -751,8 +853,16 @@ addEventListener("hashchange", () => {
 });
 selectGameByDomain(location.hash.slice(1) || "cyberpunk2077");
 $("run").onclick = runLive;
+// Library choice: remembered per browser, and it changes the ranking itself, so a shown list needs a re-fetch.
+try { const saved = localStorage.getItem("pref:lib"); if (saved) document.querySelector(`input[name=lib][value=${saved}]`).checked = true; } catch {}
+libRadios().forEach(r => r.addEventListener("change", () => {
+  try { localStorage.setItem("pref:lib", r.value); } catch {}
+  if (state.mods.length) status(`Libraries will be ${r.value}d on the next run. Press Fetch live to re-rank.`);
+}));
 $("csv").onchange = e => e.target.files[0] && loadCSV(e.target.files[0]);
-["q", "cat", "sort", "adult"].forEach(id => $(id).addEventListener("input", render));
+try { const v = localStorage.getItem("pref:libview"); if (v) $("libview").value = v; } catch {}
+$("libview").addEventListener("change", () => { try { localStorage.setItem("pref:libview", $("libview").value); } catch {} });
+["q", "cat", "sort", "adult", "libview"].forEach(id => $(id).addEventListener("input", render));
 // ---------- Back to top + sticky toolbar ----------
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let scrollTick = false;

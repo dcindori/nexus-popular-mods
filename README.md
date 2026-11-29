@@ -1,6 +1,6 @@
 # Nexus Popular Mods
 
-Most downloaded Nexus Mods mods over any date range, for any game. Inspired by [SteamDB](https://steamdb.com).
+Most downloaded Nexus Mods mods over any date range, for any game. Inspired by the Nexus Mods tab on [SteamDB](https://steamdb.info) game pages (e.g. [Starfield](https://steamdb.info/app/1716740/mods/)).
 
 ## Why this exists
 

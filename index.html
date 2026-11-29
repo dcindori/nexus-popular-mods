@@ -408,7 +408,7 @@ async function pool(items, fn, n = WORKERS) {
 }
 
 // "Required by" = how many other mods list this one as a requirement, as their authors declare them.
-// NexusDB's "Built on" list ranks by the same count. A popular mod with add-ons (e.g. a vehicle overhaul
+// A popular mod with add-ons (e.g. a vehicle overhaul
 // with 28 addons) is not a library, so we also need a resource-type category, unless the count is huge.
 const LIB_MIN = 10, LIB_ANY = 100;
 const LIB_CAT = /resource|framework|librar|utilit|tool|dependenc|api|script extender/i;

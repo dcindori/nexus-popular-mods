@@ -54,7 +54,7 @@ Frameworks and resources (ArchiveXL, Cyber Engine Tweaks, SKSE...) top most char
 
 ### What counts as a library
 
-- "Required by" = `modRequirements.modsRequiringThisMod.totalCount` from the GraphQL API: how many other mods declare it as a requirement. NexusDB's "Built on" list uses the same count.
+- "Required by" = `modRequirements.modsRequiringThisMod.totalCount` from the GraphQL API: how many other mods declare it as a requirement.
 - Library = required by **100+** mods, or by **10+** mods and in a resource/utility/framework category. (A vehicle overhaul with 28 add-ons is not a library.)
 
 The card's puzzle icon shows the "required by" count.

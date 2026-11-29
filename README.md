@@ -43,20 +43,29 @@ So before each batch:
 
 The result is **exact**, but only a few thousand of e.g. ~34k Cyberpunk mods get fetched. Wider windows and bigger N raise the cutoff later, so they scan more.
 
-### Excluding libraries
-
-With **Libraries: Exclude** selected before fetching, frameworks and resources (ArchiveXL, Cyber Engine Tweaks, SKSE...) are left out of the ranking, and you still get N mods.
-
-- "Required by" = `modRequirements.modsRequiringThisMod.totalCount` from the GraphQL API: how many other mods declare it as a requirement. NexusDB's "Built on" list uses the same count.
-- Library = required by 100+ mods, or by 10+ mods and in a resource/utility/framework category. (A vehicle overhaul with 28 add-ons is not a library.)
-- The cutoff becomes the Nth best **non-library**, so the scan runs until N of them are found. Only mods that could make the list get classified (50 per request), and flags are cached for the day.
-
-With **Include**, library mods get a cyan border and a LIBRARY badge. The results toolbar can then **show**, **dim** or **hide** them without fetching again. Hiding keeps the original ranks and does not refill the list; use Exclude for a full N non-libraries.
-
 Other stops:
 
 - **Stop button**: ranking is partial (only the most-downloaded mods were checked); the status line says "Ranking is partial".
 - **End of list**: every mod was checked.
+
+## Libraries
+
+Frameworks and resources (ArchiveXL, Cyber Engine Tweaks, SKSE...) top most charts because other mods need them, not because people pick them.
+
+### What counts as a library
+
+- "Required by" = `modRequirements.modsRequiringThisMod.totalCount` from the GraphQL API: how many other mods declare it as a requirement. NexusDB's "Built on" list uses the same count.
+- Library = required by **100+** mods, or by **10+** mods and in a resource/utility/framework category. (A vehicle overhaul with 28 add-ons is not a library.)
+
+The card's puzzle icon shows the "required by" count.
+
+### Include (default)
+
+Libraries are ranked like any mod and marked with a cyan border and a LIBRARY badge. The results toolbar can **show**, **dim** or **hide** them without fetching again. Hiding keeps the original ranks and does not refill the list.
+
+### Exclude
+
+Libraries are left out of the ranking itself, and you still get N mods. The cutoff becomes the Nth best **non-library**, so the scan runs until N of them are found. Only mods that could make the list get classified (50 per request), and flags are cached for the day.
 
 ## Caching
 

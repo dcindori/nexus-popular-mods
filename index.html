@@ -1,0 +1,781 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nexus Mod Charts</title>
+<style>
+:root {
+  --bg: #0d0f12; --panel: #161a20; --panel2: #1d222a; --line: #2a313b; --line-strong: #3a434f;
+  --text: #e8ebef; --muted: #8d97a5; --accent: #f3e600; --accent-ink: #111;
+  --cyan: #3ad0e6; --new: #ff4d6d; --new-ink: #111; --accent-text: #f3e600; --focus: #f3e600;
+  --shadow: 0 10px 28px -12px rgba(0,0,0,.7);
+  --r: 10px; --ease: cubic-bezier(.16, 1, .3, 1);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #f4f5f7; --panel: #fff; --panel2: #eef0f3; --line: #dde1e6; --line-strong: #c3c9d1;
+    --text: #161a20; --muted: #5d6673; --accent: #d9c700; --accent-ink: #111;
+    --cyan: #0b8fa3; --new: #d63355; --new-ink: #fff; --accent-text: #6b6200; --focus: #6b6200;
+    --shadow: 0 10px 24px -14px rgba(20,26,32,.35);
+    color-scheme: light;
+  }
+}
+* { box-sizing: border-box; }
+html { scrollbar-color: var(--line-strong) var(--bg); }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+::selection { background: var(--accent); color: var(--accent-ink); }
+a { color: inherit; text-underline-offset: 3px; }
+code { font: 12.5px/1 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--panel2);
+  border: 1px solid var(--line); border-radius: 4px; padding: 2px 5px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.icon { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round; vertical-align: -.125em; }
+.wrap { max-width: 1400px; margin: 0 auto; padding: 32px 24px 80px; }
+
+/* ---------- Header ---------- */
+header { margin-bottom: 20px; }
+h1 { margin: 0; font-size: 30px; line-height: 1.15; letter-spacing: -.02em; text-wrap: balance; }
+h1:focus { outline: none; }
+h1 .accent { color: var(--accent-text); }
+.sub { color: var(--muted); margin: 6px 0 0; font-variant-numeric: tabular-nums; }
+
+/* ---------- Query panel ---------- */
+.query { display: grid; gap: 12px 10px; align-items: end; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 12px; padding: 14px;
+  grid-template-columns: minmax(220px, 1.6fr) minmax(140px, 1fr) minmax(140px, 1fr) minmax(140px, 1fr) minmax(84px, .5fr) auto; }
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.field > label { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+.actions { display: flex; gap: 8px; }
+select, input[type=search], input[type=date], button, .btn {
+  font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 8px; padding: 0 12px; height: 40px; min-width: 0; width: 100%;
+  transition: border-color .15s, background-color .15s, color .15s; }
+.query select, .query input { background-color: var(--bg); }
+select:hover, input:hover:not(:disabled) { border-color: var(--line-strong); }
+input::placeholder { color: var(--muted); opacity: 1; }
+/* Custom chevron: native arrows hug the border in Chrome/Safari. */
+select { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 36px; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238d97a5' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 16px; }
+select option { background: var(--panel); color: var(--text); }
+input[type=date] { padding-right: 10px; font-variant-numeric: tabular-nums; }
+input[type=date]::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .6; padding: 4px; margin-right: -2px; border-radius: 4px;
+  transition: opacity .15s, background-color .15s; }
+input[type=date]::-webkit-calendar-picker-indicator:hover { opacity: 1; background-color: var(--panel2); }
+input[type=date]::-webkit-datetime-edit { padding: 0; }
+button, .btn { cursor: pointer; width: auto; display: inline-flex; align-items: center; justify-content: center;
+  gap: 8px; white-space: nowrap; font-weight: 600; background: var(--panel2); }
+button:hover:not(:disabled), .btn:hover { border-color: var(--line-strong); background: var(--line); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); padding: 0 18px; }
+button.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); border-color: var(--accent); }
+button.primary.stop { background: transparent; color: var(--text); border-color: var(--new); }
+button.primary.stop:hover { background: color-mix(in srgb, var(--new) 15%, transparent); filter: none; border-color: var(--new); }
+button:disabled, input:disabled, select:disabled, .btn.disabled { opacity: .5; cursor: not-allowed; }
+.btn.disabled { pointer-events: none; }
+input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+input[type=file]:focus-visible + .btn { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ---------- Game combobox ---------- */
+.combo { position: relative; }
+.combo input { padding-right: 40px; }
+.combo input::-webkit-search-cancel-button { display: none; }
+.combo .chev { position: absolute; right: 4px; top: 4px; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px;
+  background: transparent; color: var(--muted); font-size: 16px; transition: transform .2s var(--ease), color .15s, background-color .15s; }
+.combo .chev:hover:not(:disabled) { background: var(--panel2); color: var(--text); }
+.combo.open .chev { transform: rotate(180deg); color: var(--text); }
+.listbox { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: max(100%, min(380px, calc(100vw - 32px))); max-height: min(420px, 60vh);
+  overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 6px; list-style: none;
+  background: var(--panel); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: var(--shadow);
+  scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent;
+  opacity: 0; transform: translateY(-4px); pointer-events: none; visibility: hidden;
+  transition: opacity .15s var(--ease), transform .18s var(--ease), visibility 0s .18s; }
+.combo.open .listbox { opacity: 1; transform: none; pointer-events: auto; visibility: visible; transition-delay: 0s; }
+.listbox li { display: grid; grid-template-columns: 1fr auto; gap: 1px 16px; align-items: baseline;
+  padding: 8px 10px; border-radius: 6px; cursor: pointer; }
+.listbox li[aria-selected=true] { background: var(--panel2); }
+.listbox li.current .g-name::after { content: "Current"; margin-left: 8px; font-size: 11px; font-weight: 700; letter-spacing: .04em;
+  color: var(--accent-text); vertical-align: 1px; }
+.listbox .g-name { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.listbox .g-count { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.listbox .g-domain { grid-column: 1 / -1; color: var(--muted); font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.listbox li mark { background: none; color: var(--accent-text); }
+.listbox .note { display: block; padding: 10px; color: var(--muted); font-size: 13px; cursor: default; }
+.listbox .note:hover { background: none; }
+
+/* ---------- Status ---------- */
+.statusbar { margin: 14px 0 18px; min-height: 22px; }
+.progress { height: 3px; background: var(--panel2); border-radius: 3px; overflow: hidden; margin-bottom: 8px; display: none; }
+.progress > div { height: 100%; width: 0; background: var(--accent); transition: width .3s var(--ease); }
+.status { color: var(--muted); font-size: 13px; margin: 0; font-variant-numeric: tabular-nums; }
+.status.error { color: var(--new); }
+
+/* ---------- Toolbar (sticky filters) ---------- */
+.toolbar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  padding: 10px 0; margin: 0 0 16px; background: var(--bg); border-bottom: 1px solid transparent; transition: border-color .2s; }
+.toolbar.stuck { border-bottom-color: var(--line); }
+.toolbar[hidden] { display: none; }
+.toolbar .search { position: relative; flex: 1 1 240px; }
+.toolbar .search .icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.toolbar input[type=search] { padding-left: 36px; background-color: var(--panel); }
+.toolbar select { width: auto; background-color: var(--panel); max-width: 100%; }
+.toggle { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); font-size: 14px; cursor: pointer;
+  height: 40px; padding: 0 4px; user-select: none; }
+.toggle input { appearance: none; margin: 0; width: 34px; height: 20px; border-radius: 20px; background: var(--line-strong);
+  position: relative; cursor: pointer; transition: background-color .2s var(--ease); flex: none; }
+.toggle input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;
+  background: #fff; transition: transform .2s var(--ease); }
+.toggle input:checked { background: var(--accent); }
+.toggle input:checked::after { transform: translateX(14px); background: var(--accent-ink); }
+.count { margin-left: auto; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---------- Cards ---------- */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+  display: flex; flex-direction: column; transition: transform .2s var(--ease), border-color .2s, box-shadow .2s;
+  content-visibility: auto; contain-intrinsic-size: auto 420px; }
+.card:hover { transform: translateY(-2px); border-color: var(--line-strong); box-shadow: var(--shadow); }
+.thumb { position: relative; aspect-ratio: 16/9; background: var(--panel2); overflow: hidden; display: block; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .4s var(--ease); }
+.card:hover .thumb img { transform: scale(1.03); }
+.blur-adult .thumb.adult img { filter: blur(18px) brightness(.6); }
+.thumb.broken img, .thumb:not(.broken) .noimg { display: none; }
+.thumb .noimg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--line-strong); font-size: 36px; }
+.rank { position: absolute; top: 10px; left: 10px; min-width: 38px; text-align: center; font-weight: 800; font-size: 16px;
+  padding: 3px 9px; border-radius: 6px; background: rgba(10,12,15,.78); color: #fff; font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(6px); }
+.rank.podium { background: var(--accent); color: var(--accent-ink); font-size: 18px; }
+.badges { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; }
+.badge { font-size: 11px; font-weight: 700; letter-spacing: .05em; padding: 3px 7px; border-radius: 5px;
+  background: rgba(10,12,15,.78); color: #fff; }
+.badge.new { background: var(--new); color: var(--new-ink); }
+.body { padding: 14px 16px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.name { font-weight: 700; font-size: 17px; line-height: 1.25; text-decoration: none; text-wrap: pretty; }
+.name:hover { color: var(--accent-text); text-decoration: underline; text-decoration-thickness: 1px; }
+.meta { color: var(--muted); font-size: 13px; }
+.meta .author { color: var(--text); }
+.summary { color: var(--muted); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.stats { margin-top: auto; padding-top: 10px; display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: end; }
+.dl { font-size: 24px; font-weight: 800; color: var(--accent-text); line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.dl small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); margin-top: 4px; letter-spacing: 0; }
+.bar { grid-column: 1 / -1; height: 4px; background: var(--panel2); border-radius: 4px; overflow: hidden; }
+.bar > div { height: 100%; background: var(--accent); border-radius: 4px; }
+.minor { color: var(--muted); font-size: 12px; grid-column: 1 / -1; display: flex; gap: 6px 14px; flex-wrap: wrap;
+  font-variant-numeric: tabular-nums; padding-top: 2px; }
+.minor span { display: inline-flex; align-items: center; gap: 5px; }
+.spark { width: 110px; height: 34px; }
+.spark polyline { fill: none; stroke: var(--cyan); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.spark path { fill: var(--cyan); opacity: .15; }
+
+/* Skeleton while loading */
+.card.skel { pointer-events: none; }
+.skel .thumb, .skel i { background: linear-gradient(90deg, var(--panel2) 0 40%, var(--line) 50%, var(--panel2) 60% 100%) 0 0 / 300% 100%;
+  animation: shimmer 1.4s linear infinite; }
+.skel i { display: block; height: 12px; border-radius: 4px; }
+@keyframes shimmer { to { background-position: -150% 0; } }
+
+/* ---------- Empty / drop ---------- */
+.empty { text-align: center; color: var(--muted); padding: 56px 24px; border: 1px dashed var(--line-strong); border-radius: 12px;
+  transition: border-color .2s, background-color .2s; }
+.empty p { margin: 0 auto; max-width: 56ch; }
+.empty p + p { margin-top: 10px; }
+.empty .lead { color: var(--text); font-size: 17px; margin-bottom: 12px; }
+.empty b { color: var(--text); }
+.empty .hint { font-size: 13px; }
+.empty button { margin-top: 18px; }
+body.drag .empty, body.drag .grid { outline: 2px dashed var(--accent); outline-offset: 6px; }
+body.drag .empty { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+
+footer { color: var(--muted); font-size: 12px; margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); }
+footer p { margin: 0; max-width: 110ch; }
+
+/* ---------- Back to top ---------- */
+.to-top { position: fixed; right: 20px; bottom: 20px; z-index: 10; width: 48px; height: 48px; padding: 0; border-radius: 50%;
+  background: var(--panel2); border: 1px solid var(--line-strong); color: var(--accent-text); font-size: 20px; box-shadow: var(--shadow);
+  opacity: 0; transform: translateY(12px) scale(.9); pointer-events: none;
+  transition: opacity .25s var(--ease), transform .25s var(--ease), background-color .15s, color .15s, border-color .15s; }
+.to-top.show { opacity: 1; transform: none; pointer-events: auto; }
+.to-top:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1100px) {
+  .query { grid-template-columns: repeat(6, 1fr); }
+  .query .f-game { grid-column: 1 / -1; }
+  .query .f-preset, .query .f-from, .query .f-to { grid-column: span 2; }
+  .query .f-top { grid-column: span 2; }
+  .query .actions { grid-column: span 4; }
+  .query .actions > * { flex: 1; }
+}
+@media (max-width: 640px) {
+  .wrap { padding: 20px 16px 88px; }
+  h1 { font-size: 24px; }
+  .query { grid-template-columns: 1fr 1fr; padding: 12px; }
+  .query .f-game, .query .actions { grid-column: 1 / -1; }
+  .query .f-preset, .query .f-top, .query .f-from, .query .f-to { grid-column: span 1; }
+  .query .f-preset { order: 1; } .query .f-top { order: 2; } .query .f-from { order: 3; } .query .f-to { order: 4; }
+  .query .actions { order: 5; }
+  .toolbar { position: static; padding-top: 0; }
+  .toolbar select { flex: 1 1 100%; }
+  .grid { grid-template-columns: 1fr; }
+  .to-top { right: 16px; bottom: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; animation: none !important; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M12 12v6M9 15l3 3 3-3"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></symbol>
+</svg>
+<div class="wrap">
+  <header>
+    <h1 id="top-heading" tabindex="-1"><span id="gameName" class="gname">Loading…</span> <span class="accent">Top Mods</span></h1>
+    <p class="sub" id="window">Most downloaded on Nexus Mods in the selected date range</p>
+  </header>
+
+  <section class="query" aria-label="Ranking options">
+    <div class="field f-game">
+      <label for="game">Game</label>
+      <div class="combo" id="gameCombo">
+        <input type="search" id="game" placeholder="Search a game or paste a Nexus URL" autocomplete="off" spellcheck="false"
+          role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="gameList">
+        <button type="button" class="chev" id="gameChev" tabindex="-1" aria-label="Show games"><svg class="icon"><use href="#i-chev"/></svg></button>
+        <ul class="listbox" id="gameList" role="listbox" aria-label="Games"></ul>
+      </div>
+    </div>
+    <div class="field f-preset">
+      <label for="preset">Range</label>
+      <select id="preset">
+        <option value="1">Yesterday</option><option value="7" selected>Last 7 days</option>
+        <option value="14">Last 14 days</option><option value="30">Last 30 days</option>
+        <option value="90">Last 90 days</option><option value="365">Last 365 days</option>
+        <option value="">Custom</option>
+      </select>
+    </div>
+    <div class="field f-from"><label for="from">From</label><input type="date" id="from"></div>
+    <div class="field f-to"><label for="to">To</label><input type="date" id="to"></div>
+    <div class="field f-top">
+      <label for="top">Show top</label>
+      <select id="top"><option>25</option><option selected>50</option><option>100</option><option>250</option><option>500</option></select>
+    </div>
+    <div class="actions">
+      <button class="primary" id="run" type="button">Fetch live</button>
+      <input type="file" id="csv" accept=".csv,text/csv">
+      <label class="btn" for="csv" id="csvBtn"><svg class="icon"><use href="#i-file"/></svg>Load CSV</label>
+    </div>
+  </section>
+
+  <div class="statusbar">
+    <div class="progress" id="progress"><div></div></div>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </div>
+
+  <div class="toolbar" id="toolbar" hidden>
+    <div class="search">
+      <svg class="icon"><use href="#i-search"/></svg>
+      <input type="search" id="q" placeholder="Filter by name, author, summary" aria-label="Filter mods">
+    </div>
+    <select id="cat" aria-label="Category"><option value="">All categories</option></select>
+    <select id="sort" aria-label="Sort by">
+      <option value="rank">Sort: range downloads</option>
+      <option value="total">Sort: all-time downloads</option>
+      <option value="endorse">Sort: endorsements</option>
+      <option value="new">Sort: newest</option>
+      <option value="updated">Sort: last updated</option>
+    </select>
+    <label class="toggle"><input type="checkbox" id="adult" checked role="switch"> Blur adult</label>
+    <span class="count" id="count"></span>
+  </div>
+
+  <main id="out">
+    <div class="empty">
+      <p class="lead">Rank the most downloaded mods for any date range.</p>
+      <p>Press <b>Fetch live</b> to compute the ranking in your browser from Nexus public stats (cached per day).</p>
+      <p class="hint">Or load / drop a CSV from <code>nexus_top.py</code> (<code>reports/top_7d_….csv</code>).</p>
+    </div>
+  </main>
+  <footer><p>Switch games with the picker or the URL hash, e.g. <code>index.html#fallout4</code>. Data: staticstats.nexusmods.com (daily download counts) + api.nexusmods.com GraphQL (names, images). The newest Nexus day is partial, so the window ends the day before it.</p></footer>
+</div>
+
+<button class="to-top" id="toTop" type="button" aria-label="Back to top" title="Back to top" tabindex="-1"><svg class="icon"><use href="#i-up"/></svg></button>
+
+<script>
+// Current game. Set from the URL hash (#fallout4) or the game picker.
+let GAME = { id: 3333, domainName: "cyberpunk2077", name: "Cyberpunk 2077" };
+const STATS = "https://staticstats.nexusmods.com";
+const GQL = "https://api.nexusmods.com/v2/graphql";
+// 24 parallel stat fetches: measured ~2.4x the throughput of 8 over HTTP/2, no throttling seen.
+const WORKERS = 24, BATCH = 200, SPARK_POINTS = 30;
+const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
+// Collapse a long daily series to <= SPARK_POINTS buckets so 500 mods x 365 days stays light.
+const bucket = arr => { if (arr.length <= SPARK_POINTS) return arr;
+  const n = SPARK_POINTS, out = new Array(n).fill(0); arr.forEach((v, i) => out[Math.floor(i * n / arr.length)] += v); return out; };
+
+const $ = id => document.getElementById(id);
+const fmt = n => n == null ? "–" : n.toLocaleString("en-US");
+const short = n => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1) + "k" : String(n);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const isoAdd = (iso, d) => { const t = new Date(iso + "T00:00:00Z"); t.setUTCDate(t.getUTCDate() + d); return t.toISOString().slice(0, 10); };
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* quota / private mode */ } },
+  // Every cache key ends in its day; yesterday's entries are dead weight and fill the quota.
+  prune() { try { const today = new Date().toISOString().slice(0, 10);
+    Object.keys(localStorage).filter(k => k.startsWith("nx:") && !k.endsWith(today)).forEach(k => localStorage.removeItem(k)); } catch {} },
+};
+store.prune();
+
+let state = { mods: [], days: 7, start: "", end: "", maxDl: 1 };
+
+const icon = (id, cls = "icon") => `<svg class="${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+
+function status(msg, frac, isError = false) {
+  $("status").textContent = msg;
+  $("status").classList.toggle("error", isError);
+  $("progress").style.display = frac == null ? "none" : "block";
+  $("progress").firstElementChild.style.width = ((frac ?? 0) * 100).toFixed(1) + "%";
+}
+
+async function getJSON(url, opts) {
+  const r = await fetch(url, opts);
+  if (!r.ok) throw new Error(`${r.status} ${url}`);
+  return r.json();
+}
+
+async function dailyCounts(id) {
+  try { return (await getJSON(`${STATS}/mod_monthly_stats/${GAME.id}/${id}.json`)).mod_daily_counts || {}; }
+  catch { return {}; }
+}
+
+async function pool(items, fn, n = WORKERS) {
+  const out = new Array(items.length); let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length) { const k = i++; out[k] = await fn(items[k]); }
+  }));
+  return out;
+}
+
+async function metadata(ids) {
+  const out = {};
+  const q = `query($ids:[CompositeDomainWithIdInput!]!){legacyModsByDomain(ids:$ids, count:50){nodes{
+    modId name summary author createdAt updatedAt version endorsements adultContent
+    thumbnailLargeUrl thumbnailUrl pictureUrl modCategory{name}}}}`;
+  const chunks = [];
+  for (let i = 0; i < ids.length; i += 50) chunks.push(ids.slice(i, i + 50));
+  await pool(chunks, async chunk => {
+    try {
+      const d = await getJSON(GQL, { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ query: q, variables: { ids: chunk.map(modId => ({ gameDomain: GAME.domainName, modId })) } }) });
+      for (const n of d.data.legacyModsByDomain.nodes) out[n.modId] = n;
+    } catch (e) { console.warn("metadata failed", e); }
+  }, 4);
+  return out;
+}
+
+const totalsCache = {};
+async function totalsFor(game) {
+  if (!totalsCache[game.id]) {
+    const csv = await (await fetch(`${STATS}/live_download_counts/mods/${game.id}.csv`)).text();
+    totalsCache[game.id] = csv.split("\n").map(l => l.split(",")).filter(r => /^\d+$/.test(r[0]))
+      .map(r => ({ id: +r[0], total: +r[1] })).sort((a, b) => b.total - a.total);
+  }
+  return totalsCache[game.id];
+}
+
+async function gql(query, variables) {
+  return (await getJSON(GQL, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ query, variables }) })).data;
+}
+
+let stopRequested = false;
+
+// ---------- Live mode: same exact algorithm as nexus_top.py ----------
+async function runLive() {
+  const topN = +$("top").value;
+  let start = $("from").value, end = $("to").value;
+  if (!start || !end) return status("Pick a from and to date.");
+  if (start > end) [start, end] = [end, start];
+  const days = daysBetween(start, end);
+  const game = GAME;
+  stopRequested = false;
+  $("run").textContent = "Stop"; $("run").classList.add("stop"); $("run").onclick = () => { stopRequested = true; };
+  setPickerDisabled(true);
+  if (!state.mods.length) skeleton(Math.min(topN, 8));
+  try {
+    status("Downloading all-time totals…", 0);
+    const totals = await totalsFor(game);
+    if (!totals.length) throw new Error(`No download stats for ${game.name}`);
+
+    const window = Array.from({ length: days }, (_, i) => isoAdd(start, i));
+    // Cache only per-mod window sums (small). Sparklines for the final top are kept in memory / refetched.
+    const cacheKey = `nx:${game.id}:${start}:${end}:${new Date().toISOString().slice(0, 10)}`;
+    const cache = store.get(cacheKey) || {};
+    const spark = {};
+    const results = [];
+    let checked = 0;
+    for (let i = 0; i < totals.length; i += BATCH) {
+      const batch = totals.slice(i, i + BATCH);
+      const cutoff = results.length >= topN ? results.map(r => r.dl).sort((a, b) => b - a)[topN - 1] : 0;
+      if (batch[0].total < cutoff || stopRequested) break;
+      const rows = await pool(batch, async m => {
+        if (cache[m.id] == null) {
+          const c = await dailyCounts(m.id), daily = window.map(d => c[d] || 0);
+          cache[m.id] = daily.reduce((a, b) => a + b, 0); spark[m.id] = bucket(daily);
+        }
+        return { ...m, dl: cache[m.id] };
+      });
+      results.push(...rows);
+      checked += batch.length;
+      const est = Math.max(checked + BATCH, Math.min(totals.length, checked * 1.3));
+      status(`Scanned ${fmt(checked)} mods (stops once no remaining mod can enter the top ${topN})…`, checked / est);
+    }
+    store.set(cacheKey, cache);
+    const top = results.sort((a, b) => b.dl - a.dl).slice(0, topN);
+    const missing = top.filter(m => !spark[m.id]);
+    if (missing.length) {
+      status(`Fetching trend for ${missing.length} cached mods…`, 0.95);
+      const cs = await pool(missing, m => dailyCounts(m.id));
+      missing.forEach((m, k) => spark[m.id] = bucket(window.map(d => cs[k][d] || 0)));
+    }
+    top.forEach(m => m.daily = spark[m.id]);
+    status(`Fetching names and images for ${top.length} mods…`, 0.97);
+    await finish(top, days, start, end);
+    status(stopRequested
+      ? `Stopped after ${fmt(checked)} mods. Ranking is partial (only the most-downloaded mods were checked).`
+      : `Done. Scanned ${fmt(checked)} of ${fmt(totals.length)} mods. Same range today = instant re-run.`);
+  } catch (e) {
+    status("Failed: " + e.message, null, true);
+    if (!state.mods.length) emptyForGame();
+  } finally {
+    $("run").textContent = "Fetch live"; $("run").classList.remove("stop"); $("run").onclick = runLive; setPickerDisabled(false);
+  }
+}
+
+// ---------- CSV mode: render a nexus_top.py report ----------
+function parseCSV(text) {
+  const rows = []; let row = [], f = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(f); rows.push(row); row = []; f = ""; }
+    else f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows.filter(r => r.length > 1);
+}
+
+async function loadCSV(file) {
+  try {
+    const [head, ...rows] = parseCSV(await file.text());
+    const col = name => head.findIndex(h => h.startsWith(name));
+    const iDl = col("downloads_"), iTot = col("total_downloads"), iId = col("mod_id"), iName = col("name"), iUp = col("uploaded");
+    if (iDl < 0 || iId < 0) throw new Error("Not a nexus_top.py report (needs downloads_Nd and mod_id columns)");
+    const days = +(head[iDl].match(/(\d+)d/) || [, 7])[1];
+    const m = file.name.match(/(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})/);
+    const mods = rows.map(r => ({ id: +r[iId], dl: +r[iDl], total: +r[iTot], csvName: r[iName], csvUp: r[iUp] }));
+
+    let start, end;
+    if (m) [, start, end] = m;
+    status(`Loaded ${mods.length} mods from ${file.name}. Fetching images and daily trend…`, 0.3);
+    if (!state.mods.length) skeleton(Math.min(mods.length, 8));
+    const counts = await pool(mods, m => dailyCounts(m.id));
+    if (!end) { end = isoAdd(Object.keys(counts[0]).sort().pop(), -1); start = isoAdd(end, -(days - 1)); }
+    const window = Array.from({ length: days }, (_, i) => isoAdd(start, i));
+    $("from").value = start; $("to").value = end;
+    $("preset").value = [...$("preset").options].some(o => o.value === String(days)) && end === latestFull ? String(days) : "";
+    if ([...$("top").options].some(o => o.value === String(mods.length))) $("top").value = String(mods.length);
+    mods.forEach((m, k) => m.daily = bucket(window.map(d => counts[k][d] || 0)));
+    status("Fetching names and images…", 0.8);
+    await finish(mods, days, start, end);
+    status(`Showing ${file.name}.`);
+  } catch (e) { status("CSV failed: " + e.message, null, true); if (!state.mods.length) emptyForGame(); }
+}
+
+// ---------- Render ----------
+async function finish(mods, days, start, end) {
+  const meta = await metadata(mods.map(m => m.id));
+  mods.forEach((m, i) => { m.rank = i + 1; m.meta = meta[m.id] || {}; });
+  state = { mods, days, start, end, maxDl: Math.max(1, ...mods.map(m => m.dl)) };
+  $("window").textContent = `Top ${mods.length} ${GAME.name} mods on Nexus · ${days} day${days > 1 ? "s" : ""} · ${start} → ${end}`;
+  const cats = [...new Set(mods.map(m => m.meta.modCategory?.name).filter(Boolean))].sort();
+  $("cat").innerHTML = `<option value="">All categories</option>` + cats.map(c => `<option>${esc(c)}</option>`).join("");
+  $("toolbar").hidden = false;
+  render();
+}
+
+function spark(daily, start) {
+  if (!daily?.length || daily.length < 2) return "";
+  const w = 110, h = 32, max = Math.max(1, ...daily);
+  const pts = daily.map((v, i) => [(i / (daily.length - 1)) * w, h - 2 - (v / max) * (h - 4)]);
+  const line = pts.map(p => p.map(n => n.toFixed(1)).join(",")).join(" ");
+  const step = state.days / daily.length;
+  const tip = daily.map((v, i) => `${isoAdd(start, Math.floor(i * step))}${step > 1 ? "+" : ""}: ${fmt(v)}`).join("\n");
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><title>${esc(tip)}</title>
+    <path d="M0,${h} L${line.replace(/ /g, " L")} L${w},${h} Z"/><polyline points="${line}"/></svg>`;
+}
+
+function skeleton(n) {
+  const card = `<div class="card skel" aria-hidden="true"><div class="thumb"></div><div class="body">
+    <i style="width:75%;height:16px"></i><i style="width:45%"></i><i style="width:90%"></i>
+    <div class="stats"><i style="width:60%;height:22px"></i><i class="bar" style="height:4px"></i></div></div></div>`;
+  $("out").innerHTML = `<div class="grid" aria-busy="true">${card.repeat(n)}</div>`;
+}
+
+function emptyForGame() {
+  const g = GAME;
+  $("out").innerHTML = `<div class="empty">
+    <p class="lead"><b>${esc(g.name)}</b>${g.modCount ? ` · ${fmt(g.modCount)} mods` : ""}</p>
+    <p>Pick a range and press <b>Fetch live</b>. The ranking is computed in your browser from Nexus public stats and cached for the day.</p>
+    <p class="hint">Or load / drop a <code>nexus_top.py</code> CSV anywhere on this page.</p></div>`;
+}
+
+function cardHTML(m, i) {
+  const x = m.meta, url = `https://www.nexusmods.com/${GAME.domainName}/mods/${m.id}`;
+  const name = x.name || m.csvName || `Mod ${m.id}`;
+  const created = (x.createdAt || m.csvUp || "").slice(0, 10);
+  const isNew = created && created >= state.start;
+  const img = x.thumbnailLargeUrl || x.pictureUrl || x.thumbnailUrl;
+  const load = i < 4 ? `loading="eager" fetchpriority="high"` : `loading="lazy"`;   // first row is the LCP
+  return `<article class="card">
+      <a class="thumb${x.adultContent ? " adult" : ""}${img ? "" : " broken"}" href="${url}" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">
+        ${img ? `<img src="${esc(img)}" alt="" ${load} decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('broken')">` : ""}<span class="noimg">${icon("image")}</span>
+        <span class="rank${m.rank <= 3 ? " podium" : ""}">#${m.rank}</span>
+        <span class="badges">${isNew ? `<span class="badge new">NEW</span>` : ""}${x.adultContent ? `<span class="badge">18+</span>` : ""}</span>
+      </a>
+      <div class="body">
+        <a class="name" href="${url}" target="_blank" rel="noopener"><span class="sr">Rank ${m.rank}: </span>${esc(name)}</a>
+        <div class="meta">${x.author ? `by <span class="author">${esc(x.author)}</span>` : ""}${x.modCategory ? " · " + esc(x.modCategory.name) : ""}${x.version ? " · v" + esc(x.version) : ""}</div>
+        ${x.summary ? `<div class="summary">${esc(x.summary)}</div>` : ""}
+        <div class="stats">
+          <div class="dl">${fmt(m.dl)}<small>downloads in ${state.days} day${state.days > 1 ? "s" : ""}</small></div>
+          ${spark(m.daily, state.start)}
+          <div class="bar" title="${(m.dl / state.maxDl * 100).toFixed(0)}% of #1"><div style="width:${(m.dl / state.maxDl * 100).toFixed(1)}%"></div></div>
+          <div class="minor"><span title="All-time downloads">${icon("download")}${short(m.total)} total</span><span title="Endorsements">${icon("heart")}${short(x.endorsements || 0)}</span><span title="Uploaded">${icon("cal")}${esc(created || "?")}</span></div>
+        </div>
+      </div>
+    </article>`;
+}
+
+// Cards are built once per result set. Filtering, sorting and the blur toggle then only flip
+// `hidden`, move existing nodes and toggle one class, so images are never re-created.
+let view = { mods: null, grid: null, noMatch: null };
+function buildCards() {
+  $("out").innerHTML = `<div class="grid"></div><div class="empty" hidden><p class="lead">No mods match these filters.</p>
+      <p>Try a shorter search or another category.</p><button type="button">Clear filters</button></div>`;
+  const grid = $("out").firstElementChild, noMatch = grid.nextElementSibling;
+  grid.innerHTML = state.mods.map(cardHTML).join("");
+  state.mods.forEach((m, i) => {
+    m.el = grid.children[i];
+    m.hay = [m.meta.name, m.csvName, m.meta.author, m.meta.summary].join(" ").toLowerCase();
+  });
+  noMatch.querySelector("button").onclick = () => { $("q").value = ""; $("cat").value = ""; render(); $("q").focus(); };
+  view = { mods: state.mods, grid, noMatch };
+}
+
+function render() {
+  if (view.mods !== state.mods || !view.grid.isConnected) buildCards();
+  const q = $("q").value.trim().toLowerCase(), cat = $("cat").value, sort = $("sort").value;
+  const key = {
+    rank: m => -m.dl, total: m => -m.total, endorse: m => -(m.meta.endorsements || 0),
+    new: m => -Date.parse(m.meta.createdAt || m.csvUp || 0), updated: m => -Date.parse(m.meta.updatedAt || 0),
+  }[sort];
+  const ordered = [...state.mods].sort((a, b) => key(a) - key(b));
+  let shown = 0;
+  for (const m of state.mods) {
+    const hide = (cat && m.meta.modCategory?.name !== cat) || (q && !m.hay.includes(q));
+    if (m.el.hidden !== hide) m.el.hidden = hide;
+    if (!hide) shown++;
+  }
+  const { grid, noMatch } = view;
+  if (ordered.some((m, i) => grid.children[i] !== m.el)) grid.append(...ordered.map(m => m.el));
+  grid.classList.toggle("blur-adult", $("adult").checked);
+  grid.hidden = !shown; noMatch.hidden = !!shown;
+  $("count").textContent = shown === state.mods.length ? `${fmt(shown)} mods` : `Showing ${fmt(shown)} of ${fmt(state.mods.length)}`;
+}
+
+// ---------- Wiring ----------
+let latestFull = "";
+function applyPreset() {
+  const n = +$("preset").value; if (!n || !latestFull) return;
+  $("to").value = latestFull; $("from").value = isoAdd(latestFull, -(n - 1));
+}
+$("preset").onchange = applyPreset;
+["from", "to"].forEach(id => $(id).addEventListener("input", () => $("preset").value = ""));
+// ---------- Game switcher ----------
+const GAME_FIELDS = "id name domainName modCount";
+
+function setPickerDisabled(v) {
+  ["game", "gameChev", "csv", "from", "to", "preset", "top"].forEach(id => $(id).disabled = v);
+  $("csvBtn").classList.toggle("disabled", v);
+  if (v) closeGames();
+}
+
+async function popularGames() {
+  const key = "nx:games:" + new Date().toISOString().slice(0, 10);
+  let list = store.get(key);
+  if (!list) {
+    list = (await gql(`query{games(count:80, sort:[{downloads:{direction:DESC}}]){nodes{${GAME_FIELDS}}}}`)).games.nodes;
+    store.set(key, list);
+  }
+  return list;
+}
+
+// ---- Combobox (ARIA 1.2 pattern): input keeps focus, aria-activedescendant tracks the highlighted row.
+let gameItems = [], activeIdx = -1, searchTimer, searchSeq = 0;
+const gInput = $("game"), gList = $("gameList"), gCombo = $("gameCombo");
+const hl = (text, q) => { const i = q ? text.toLowerCase().indexOf(q.toLowerCase()) : -1;
+  return i < 0 ? esc(text) : esc(text.slice(0, i)) + "<mark>" + esc(text.slice(i, i + q.length)) + "</mark>" + esc(text.slice(i + q.length)); };
+
+function renderGames(games, note) {
+  gameItems = games; activeIdx = games.length && gInput.value.trim() ? 0 : -1;
+  const q = gInput.value.trim();
+  gList.innerHTML = games.map((g, i) => `<li role="option" id="g-opt-${i}" data-i="${i}" aria-selected="false"${g.id === GAME.id ? ' class="current"' : ""}>
+      <span class="g-name">${hl(g.name, q)}</span><span class="g-count">${fmt(g.modCount)} mods</span>
+      <span class="g-domain">${esc(g.domainName)}</span></li>`).join("")
+    + (note ? `<li class="note" role="presentation">${esc(note)}</li>` : "");
+  setActive(activeIdx);
+}
+function setActive(i) {
+  const rows = gList.querySelectorAll("[role=option]");
+  rows.forEach((r, k) => r.setAttribute("aria-selected", k === i));
+  activeIdx = i;
+  if (i >= 0 && rows[i]) { gInput.setAttribute("aria-activedescendant", rows[i].id); rows[i].scrollIntoView({ block: "nearest" }); }
+  else gInput.removeAttribute("aria-activedescendant");
+}
+function openGames() { gCombo.classList.add("open"); gInput.setAttribute("aria-expanded", "true"); }
+function closeGames() { gCombo.classList.remove("open"); gInput.setAttribute("aria-expanded", "false"); setActive(-1); }
+
+async function showPopular() {
+  renderGames([], "Loading popular games…"); openGames();
+  try { const list = await popularGames(); if (!gInput.value.trim()) renderGames(list); }
+  catch { renderGames([], "Could not load games. Type a name or paste a Nexus URL."); }
+}
+
+function onGameQuery() {
+  const v = gInput.value.trim(), seq = ++searchSeq;
+  clearTimeout(searchTimer);
+  if (!v) return showPopular();
+  openGames();
+  if (/[\/.]/.test(v)) return renderGames([], "Press Enter to open this Nexus URL or domain.");
+  // Instant local filter of the popular list, then the server search replaces it.
+  const local = (store.get("nx:games:" + new Date().toISOString().slice(0, 10)) || [])
+    .filter(g => g.name.toLowerCase().includes(v.toLowerCase()) || g.domainName.includes(v.toLowerCase()));
+  renderGames(local, v.length < 2 ? "" : "Searching Nexus…");
+  if (v.length < 2) return;
+  searchTimer = setTimeout(async () => {
+    try {
+      const d = await gql(`query($q:String!){games(count:15, filter:{name:[{value:$q, op:WILDCARD}]}, sort:[{downloads:{direction:DESC}}]){nodes{${GAME_FIELDS}}}}`, { q: v });
+      if (seq !== searchSeq) return;   // a newer keystroke owns the list
+      const games = d.games.nodes;
+      renderGames(games, games.length ? "" : `No games match "${v}". Press Enter to try it as a domain.`);
+    } catch (e) { if (seq === searchSeq) renderGames(local, "Search failed. Showing popular matches."); }
+  }, 300);   // debounce: one request after typing pauses
+}
+
+gInput.addEventListener("input", onGameQuery);
+gInput.addEventListener("focus", () => onGameQuery());
+gInput.addEventListener("blur", closeGames);
+$("gameChev").addEventListener("mousedown", e => e.preventDefault());
+$("gameChev").addEventListener("click", () => {
+  if (gCombo.classList.contains("open")) closeGames(); else if (document.activeElement === gInput) onGameQuery(); else gInput.focus();
+});
+gList.addEventListener("mousedown", e => e.preventDefault());   // keep focus in the input
+gList.addEventListener("click", e => { const li = e.target.closest("[role=option]"); if (li) selectGame(gameItems[+li.dataset.i]); });
+gList.addEventListener("mousemove", e => { const li = e.target.closest("[role=option]"); if (li && +li.dataset.i !== activeIdx) setActive(+li.dataset.i); });
+gInput.addEventListener("keydown", async e => {
+  const open = gCombo.classList.contains("open"), n = gameItems.length;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    if (!open) return onGameQuery();
+    if (n) setActive(e.key === "ArrowDown" ? (activeIdx + 1) % n : (activeIdx <= 0 ? n - 1 : activeIdx - 1));
+  } else if (e.key === "Escape") {
+    if (open) { e.preventDefault(); closeGames(); } else gInput.value = "";
+  } else if (e.key === "Enter") {
+    e.preventDefault();
+    if (open && activeIdx >= 0) return selectGame(gameItems[activeIdx]);
+    const v = gInput.value.trim(); if (!v) return;
+    // Accept https://www.nexusmods.com/games/fallout4, nexusmods.com/fallout4/mods/123, or a bare domain.
+    const domain = (v.match(/nexusmods\.com\/(?:games\/)?([a-z0-9]+)/i) || [, v])[1].toLowerCase();
+    await selectGameByDomain(domain);
+  }
+});
+
+async function selectGameByDomain(domain) {
+  try {
+    const g = (await gql(`query($d:String!){game(domainName:$d){${GAME_FIELDS}}}`, { d: domain })).game;
+    if (!g) throw new Error();
+    await selectGame(g);
+  } catch { status(`No Nexus game with domain "${domain}". Try the game's name instead.`, null, true); }
+}
+
+async function selectGame(g) {
+  GAME = g;
+  $("game").value = ""; $("game").blur();
+  $("gameName").textContent = g.name;
+  document.title = `${g.name} Mod Charts`;
+  history.replaceState(null, "", "#" + g.domainName);
+  state.mods = []; $("toolbar").hidden = true;
+  emptyForGame();
+  $("window").textContent = "Most downloaded on Nexus Mods in the selected date range";
+  status("Checking latest stats day…");
+  try {
+    // Newest Nexus day is partial, so the latest selectable day is the one before it.
+    const totals = await totalsFor(g);
+    const c = totals.length ? await dailyCounts(totals[0].id) : {};
+    const days = Object.keys(c).sort();
+    latestFull = isoAdd(days.pop() || new Date().toISOString().slice(0, 10), -1);
+    for (const id of ["from", "to"]) { $(id).max = latestFull; $(id).min = days[0] || "2001-01-01"; }
+    if (!$("preset").value) $("preset").value = "7";
+    applyPreset();
+    status(`${fmt(totals.length)} mods have download stats.`);
+  } catch (e) { status("Could not load stats for this game: " + e.message, null, true); }
+}
+
+addEventListener("hashchange", () => {
+  const d = location.hash.slice(1);
+  if (d && d !== GAME.domainName) selectGameByDomain(d);
+});
+selectGameByDomain(location.hash.slice(1) || "cyberpunk2077");
+$("run").onclick = runLive;
+$("csv").onchange = e => e.target.files[0] && loadCSV(e.target.files[0]);
+["q", "cat", "sort", "adult"].forEach(id => $(id).addEventListener("input", render));
+// ---------- Back to top + sticky toolbar ----------
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let scrollTick = false;
+function onScroll() {
+  scrollTick = false;
+  const show = scrollY > innerHeight * 0.8;
+  $("toTop").classList.toggle("show", show);
+  $("toTop").tabIndex = show ? 0 : -1;
+  const tb = $("toolbar");
+  tb.classList.toggle("stuck", !tb.hidden && tb.getBoundingClientRect().top <= 0 && scrollY > 0);
+}
+addEventListener("scroll", () => { if (!scrollTick) { scrollTick = true; requestAnimationFrame(onScroll); } }, { passive: true });
+$("toTop").onclick = () => {
+  scrollTo({ top: 0, behavior: reduceMotion.matches ? "auto" : "smooth" });
+  $("top-heading").focus({ preventScroll: true });
+};
+
+addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("drag"); });
+addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("drag"); });
+addEventListener("drop", e => {
+  e.preventDefault(); document.body.classList.remove("drag");
+  const f = e.dataTransfer.files[0]; if (f) loadCSV(f);
+});
+</script>
+</body>
+</html>

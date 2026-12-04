@@ -42,6 +42,18 @@ header { margin-bottom: 20px; }
 h1 { margin: 0; font-size: 30px; line-height: 1.15; letter-spacing: -.02em; text-wrap: balance; }
 h1:focus { outline: none; }
 h1 .accent { color: var(--accent-text); }
+.crumb { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 8px; color: var(--muted); font-size: 13px; font-weight: 600; text-decoration: none; }
+.crumb:hover { color: var(--text); text-decoration: underline; }
+.crumb .icon { transform: rotate(-90deg); }
+.sub { margin: 8px 0 0; color: var(--muted); font-size: 14px; display: flex; flex-wrap: wrap; gap: 4px 16px; font-variant-numeric: tabular-nums; }
+.sub span { display: inline-flex; align-items: center; gap: 5px; }
+.sub b { color: var(--text); }
+.sub a { color: var(--accent-text); }
+/* Library view: the Libraries choice and CSV import do not apply. */
+.lib-mode .query .f-lib, .lib-mode #csvBtn { display: none; }
+@media (min-width: 1101px) {
+  .lib-mode .query { grid-template-columns: minmax(220px, 1.6fr) minmax(140px, 1fr) minmax(140px, 1fr) minmax(140px, 1fr) minmax(84px, .5fr) auto; }
+}
 
 /* ---------- Query panel ---------- */
 .query { display: grid; gap: 12px 10px; align-items: end; background: var(--panel); border: 1px solid var(--line);
@@ -192,7 +204,9 @@ input[type=file]:focus-visible + .btn { outline: 2px solid var(--focus); outline
 .bar > div { height: 100%; background: var(--accent); border-radius: 4px; }
 .minor { color: var(--muted); font-size: 12px; grid-column: 1 / -1; display: flex; gap: 6px 14px; flex-wrap: wrap;
   font-variant-numeric: tabular-nums; padding-top: 2px; }
-.minor span { display: inline-flex; align-items: center; gap: 5px; }
+.minor span, .minor a { display: inline-flex; align-items: center; gap: 5px; }
+.minor a.req { text-decoration: none; border-bottom: 1px dotted currentColor; }
+.minor a.req:hover { color: var(--accent-text); border-bottom-style: solid; }
 .spark { width: 110px; height: 34px; }
 .spark polyline { fill: none; stroke: var(--cyan); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
 .spark path { fill: var(--cyan); opacity: .15; }
@@ -273,7 +287,9 @@ footer p { margin: 0; max-width: 110ch; }
 </svg>
 <div class="wrap">
   <header>
-    <h1 id="top-heading" tabindex="-1"><span id="gameName" class="gname">Loading…</span> <span class="accent">Top Mods</span></h1>
+    <a class="crumb" id="crumb" href="#" hidden><svg class="icon"><use href="#i-up"/></svg><span id="crumbText"></span></a>
+    <h1 id="top-heading" tabindex="-1"><span id="h1a">Loading…</span> <span class="accent" id="h1b">Top Mods</span></h1>
+    <p class="sub" id="libInfo" hidden></p>
   </header>
 
   <section class="query" aria-label="Ranking options">
@@ -326,6 +342,7 @@ footer p { margin: 0; max-width: 110ch; }
       <input type="search" id="q" placeholder="Filter by name, author, summary" aria-label="Filter mods">
     </div>
     <select id="cat" aria-label="Category"><option value="">All categories</option></select>
+    <select id="tag" aria-label="Tag"><option value="">All tags</option></select>
     <select id="sort" aria-label="Sort by">
       <option value="rank">Sort: range downloads</option>
       <option value="total">Sort: all-time downloads</option>
@@ -455,7 +472,7 @@ async function metadata(ids) {
   const out = {};
   const q = `query($ids:[CompositeDomainWithIdInput!]!){legacyModsByDomain(ids:$ids, count:50){nodes{
     modId name summary author createdAt updatedAt version endorsements adultContent
-    thumbnailLargeUrl thumbnailUrl pictureUrl modCategory{name}
+    thumbnailLargeUrl thumbnailUrl pictureUrl modCategory{name} tags{name}
     modRequirements{modsRequiringThisMod{totalCount}}}}}`;
   const chunks = [];
   for (let i = 0; i < ids.length; i += 50) chunks.push(ids.slice(i, i + 50));
@@ -480,8 +497,10 @@ async function totalsFor(game) {
 }
 
 async function gql(query, variables) {
-  return (await getJSON(GQL, { method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ query, variables }) })).data;
+  const d = await getJSON(GQL, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ query, variables }) });
+  if (!d.data) throw new Error(d.errors?.[0]?.message || "GraphQL request failed");
+  return d.data;
 }
 
 let stopRequested = false;
@@ -551,9 +570,94 @@ async function runLive() {
     status("Failed: " + e.message, null, true);
     if (!state.mods.length) emptyForGame();
   } finally {
-    $("run").textContent = "Fetch live"; $("run").classList.remove("stop"); $("run").onclick = runLive; setPickerDisabled(false);
+    $("run").textContent = "Fetch live"; $("run").classList.remove("stop"); $("run").onclick = run; setPickerDisabled(false);
   }
 }
+
+// ---------- Library view: the mods that require one mod, ranked by downloads in the range ----------
+// Nexus serves at most 80 dependents per page; later pages are fetched in parallel.
+async function requiringMods(game, id) {
+  const q = `query($ids:[CompositeDomainWithIdInput!]!,$o:Int){legacyModsByDomain(ids:$ids){nodes{name
+    modRequirements{modsRequiringThisMod(count:80, offset:$o){totalCount nodes{modId gameId modName}}}}}}`;
+  const page = async o => (await gql(q, { ids: [{ gameDomain: game.domainName, modId: id }], o })).legacyModsByDomain.nodes[0];
+  const first = await page(0);
+  if (!first) throw new Error(`Mod ${id} not found on ${game.name}`);
+  const p = first.modRequirements.modsRequiringThisMod, nodes = [...p.nodes], offs = [];
+  for (let o = 80; o < p.totalCount; o += 80) offs.push(o);
+  (await pool(offs, async o => (await page(o)).modRequirements.modsRequiringThisMod.nodes, 4)).forEach(r => nodes.push(...r));
+  const seen = new Set();
+  return { name: first.name, nodes: nodes.map(n => ({ id: +n.modId, gameId: +n.gameId, name: n.modName }))
+    .filter(n => !seen.has(`${n.gameId}:${n.id}`) && seen.add(`${n.gameId}:${n.id}`)) };
+}
+
+async function runDependents() {
+  const topN = +$("top").value;
+  let start = $("from").value, end = $("to").value;
+  if (!start || !end) return status("Pick a from and to date.");
+  if (start > end) [start, end] = [end, start];
+  const days = daysBetween(start, end), game = GAME, lib = LIB, today = new Date().toISOString().slice(0, 10);
+  stopRequested = false;
+  $("run").textContent = "Stop"; $("run").classList.add("stop"); $("run").onclick = () => { stopRequested = true; };
+  setPickerDisabled(true);
+  if (!state.mods.length) skeleton(8);
+  try {
+    status("Finding mods that require this one…", 0);
+    const totals = await totalsFor(game), totalOf = new Map(totals.map(t => [t.id, t.total]));
+    const reqKey = `nx:req:${game.id}:${lib.id}:${today}`;
+    let req = store.get(reqKey);
+    if (!req) { req = await requiringMods(game, lib.id); store.set(reqKey, req); }
+    lib.name = req.name; lib.total = totalOf.get(lib.id); setHeader();
+    // Dependents on other games have no stats in this game's files, so they are counted but not ranked.
+    const deps = req.nodes.filter(n => n.gameId === game.id), otherGames = req.nodes.length - deps.length;
+
+    const window = Array.from({ length: days }, (_, i) => isoAdd(start, i));
+    const cacheKey = `nx:${game.id}:${start}:${end}:${today}`;   // shared with the main ranking
+    const cache = store.get(cacheKey) || {}, spark = {};
+    const all = [{ id: lib.id }, ...deps];
+    let done = 0;
+    await pool(all, async m => {
+      if (stopRequested) return;
+      if (cache[m.id] == null) {
+        const c = await dailyCounts(m.id), daily = window.map(d => c[d] || 0);
+        cache[m.id] = daily.reduce((a, b) => a + b, 0); spark[m.id] = bucket(daily);
+      }
+      if (++done % 25 === 0) status(`Counting downloads: ${fmt(done)} of ${fmt(all.length)} mods…`, done / all.length * 0.9);
+    });
+    store.set(cacheKey, cache);
+    if (stopRequested) return status("Stopped.");
+    lib.dl = cache[lib.id]; lib.deps = deps.length; lib.otherGames = otherGames; setLibInfo(days);
+
+    const ranked = deps.map(n => ({ id: n.id, dl: cache[n.id] || 0, total: totalOf.get(n.id) || 0, csvName: n.name }))
+      .sort((a, b) => b.dl - a.dl || b.total - a.total);
+    const top = ranked.slice(0, topN);
+    const missing = top.filter(m => !spark[m.id]);
+    if (missing.length) {
+      status(`Fetching trend for ${missing.length} cached mods…`, 0.93);
+      const cs = await pool(missing, m => dailyCounts(m.id));
+      missing.forEach((m, k) => spark[m.id] = bucket(window.map(d => cs[k][d] || 0)));
+    }
+    top.forEach(m => m.daily = spark[m.id]);
+    if (!top.length) {
+      state = { mods: [], days, start, end, maxDl: 1 }; $("toolbar").hidden = true;
+      $("out").innerHTML = `<div class="empty"><p class="lead">No ${esc(game.name)} mods list <b>${esc(lib.name)}</b> as a requirement.</p></div>`;
+      return status(otherGames ? `${otherGames} mods on other games require it.` : "Done.");
+    }
+    status(`Fetching names and images for ${top.length} mods…`, 0.97);
+    await finish(top, days, start, end);
+    status(`Done. ${fmt(deps.length)} mods require ${lib.name}`
+      + (ranked.length > top.length ? `, showing the top ${fmt(top.length)}` : "")
+      + (otherGames ? ` (plus ${fmt(otherGames)} on other games, not ranked)` : "") + ".");
+  } catch (e) {
+    status("Failed: " + e.message, null, true);
+    if (!state.mods.length) $("out").innerHTML = `<div class="empty"><p class="lead">Could not load the mods that require mod ${lib.id}.</p></div>`;
+  } finally {
+    $("run").textContent = "Fetch live"; $("run").classList.remove("stop"); $("run").onclick = run; setPickerDisabled(false);
+  }
+}
+
+let running = null;
+function run() { running = (LIB ? runDependents() : runLive()).finally(() => { running = null; }); return running; }
+async function stopRun() { if (running) { stopRequested = true; await running; } }
 
 // ---------- CSV mode: render a nexus_top.py report ----------
 function parseCSV(text) {
@@ -571,6 +675,7 @@ function parseCSV(text) {
 }
 
 async function loadCSV(file) {
+  if (LIB) return status("Go back to the top mods to load a CSV.", null, true);
   try {
     const [head, ...rows] = parseCSV(await file.text());
     const col = name => head.findIndex(h => h.startsWith(name));
@@ -609,8 +714,15 @@ async function finish(mods, days, start, end) {
   const meta = await metadata(mods.map(m => m.id));
   mods.forEach((m, i) => { m.rank = i + 1; m.meta = meta[m.id] || {}; });
   state = { mods, days, start, end, maxDl: Math.max(1, ...mods.map(m => m.dl)) };
-  const cats = [...new Set(mods.map(m => m.meta.modCategory?.name).filter(Boolean))].sort();
+  showState();
+}
+
+function showState() {
+  const cats = [...new Set(state.mods.map(m => m.meta.modCategory?.name).filter(Boolean))].sort();
   $("cat").innerHTML = `<option value="">All categories</option>` + cats.map(c => `<option>${esc(c)}</option>`).join("");
+  const tags = [...new Set(state.mods.flatMap(m => (m.meta.tags || []).map(t => t.name)))].sort((a, b) => a.localeCompare(b));
+  $("tag").innerHTML = `<option value="">All tags</option>` + tags.map(t => `<option>${esc(t)}</option>`).join("");
+  $("tag").hidden = !tags.length;
   $("toolbar").hidden = false;
   render();
 }
@@ -665,7 +777,7 @@ function cardHTML(m, i) {
           <div class="dl">${fmt(m.dl)}<small>downloads in ${state.days} day${state.days > 1 ? "s" : ""}</small></div>
           ${spark(m.daily, state.start, isNew ? created : "")}
           <div class="bar" title="${(m.dl / state.maxDl * 100).toFixed(0)}% of #1"><div style="width:${(m.dl / state.maxDl * 100).toFixed(1)}%"></div></div>
-          <div class="minor"><span title="All-time downloads">${icon("download")}${short(m.total)} total</span><span title="Endorsements">${icon("heart")}${short(x.endorsements || 0)}</span>${requiredBy(m) ? `<span class="req" title="Required by ${fmt(requiredBy(m))} other mods">${icon("puzzle")}${short(requiredBy(m))}</span>` : ""}<span class="up" title="${isNew ? "Uploaded inside this range" : "Uploaded"}">${icon("cal")}${esc(created || "?")}</span></div>
+          <div class="minor"><span title="All-time downloads">${icon("download")}${short(m.total)} total</span><span title="Endorsements">${icon("heart")}${short(x.endorsements || 0)}</span>${requiredBy(m) ? `<a class="req" href="#${GAME.domainName}/mods/${m.id}" title="Required by ${fmt(requiredBy(m))} other mods. Rank them by downloads in this range">${icon("puzzle")}${short(requiredBy(m))}</a>` : ""}<span class="up" title="${isNew ? "Uploaded inside this range" : "Uploaded"}">${icon("cal")}${esc(created || "?")}</span></div>
         </div>
       </div>
     </article>`;
@@ -676,21 +788,22 @@ function cardHTML(m, i) {
 let view = { mods: null, grid: null, noMatch: null };
 function buildCards() {
   $("out").innerHTML = `<div class="grid"></div><div class="empty" hidden><p class="lead">No mods match these filters.</p>
-      <p>Try a shorter search or another category.</p><button type="button">Clear filters</button></div>`;
+      <p>Try a shorter search, another category or another tag.</p><button type="button">Clear filters</button></div>`;
   const grid = $("out").firstElementChild, noMatch = grid.nextElementSibling;
   grid.innerHTML = state.mods.map(cardHTML).join("");
   state.mods.forEach((m, i) => {
     m.el = grid.children[i];
     m.lib = m.el.classList.contains("is-lib");
+    m.tags = new Set((m.meta.tags || []).map(t => t.name));
     m.hay = [m.meta.name, m.csvName, m.meta.author, m.meta.summary].join(" ").toLowerCase();
   });
-  noMatch.querySelector("button").onclick = () => { $("q").value = ""; $("cat").value = ""; $("libview").value = "show"; render(); $("q").focus(); };
+  noMatch.querySelector("button").onclick = () => { $("q").value = ""; $("cat").value = ""; $("tag").value = ""; $("libview").value = "show"; render(); $("q").focus(); };
   view = { mods: state.mods, grid, noMatch };
 }
 
 function render() {
   if (view.mods !== state.mods || !view.grid.isConnected) buildCards();
-  const q = $("q").value.trim().toLowerCase(), cat = $("cat").value, sort = $("sort").value;
+  const q = $("q").value.trim().toLowerCase(), cat = $("cat").value, tag = $("tag").value, sort = $("sort").value;
   const libTotal = state.mods.filter(m => m.lib).length;
   $("libview").hidden = !libTotal;   // nothing to hide or dim after an "Exclude" run
   const libView = libTotal ? $("libview").value : "show";
@@ -701,7 +814,7 @@ function render() {
   const ordered = [...state.mods].sort((a, b) => key(a) - key(b));
   let shown = 0;
   for (const m of state.mods) {
-    const hide = (cat && m.meta.modCategory?.name !== cat) || (q && !m.hay.includes(q)) || (libView === "hide" && m.lib);
+    const hide = (cat && m.meta.modCategory?.name !== cat) || (tag && !m.tags.has(tag)) || (q && !m.hay.includes(q)) || (libView === "hide" && m.lib);
     if (m.el.hidden !== hide) m.el.hidden = hide;
     if (!hide) shown++;
   }
@@ -818,27 +931,73 @@ gInput.addEventListener("keydown", async e => {
     e.preventDefault();
     if (open && activeIdx >= 0) return selectGame(gameItems[activeIdx]);
     const v = gInput.value.trim(); if (!v) return;
-    // Accept https://www.nexusmods.com/games/fallout4, nexusmods.com/fallout4/mods/123, or a bare domain.
+    // Accept https://www.nexusmods.com/games/fallout4, a bare domain, or a mod URL
+    // (nexusmods.com/fallout4/mods/123), which opens that mod's "required by" ranking.
+    const mod = v.match(/nexusmods\.com\/([a-z0-9]+)\/mods\/(\d+)/i);
+    if (mod) { gInput.value = ""; gInput.blur(); location.hash = `${mod[1].toLowerCase()}/mods/${mod[2]}`; return; }
     const domain = (v.match(/nexusmods\.com\/(?:games\/)?([a-z0-9]+)/i) || [, v])[1].toLowerCase();
     await selectGameByDomain(domain);
   }
 });
 
-async function selectGameByDomain(domain) {
+async function selectGameByDomain(domain, lib = null) {
+  let g;
   try {
-    const g = (await gql(`query($d:String!){game(domainName:$d){${GAME_FIELDS}}}`, { d: domain })).game;
+    g = (await gql(`query($d:String!){game(domainName:$d){${GAME_FIELDS}}}`, { d: domain })).game;
     if (!g) throw new Error();
-    await selectGame(g);
-  } catch { status(`No Nexus game with domain "${domain}". Try the game's name instead.`, null, true); }
+  } catch { return status(`No Nexus game with domain "${domain}". Try the game's name instead.`, null, true); }
+  await selectGame(g, lib);
 }
 
-async function selectGame(g) {
-  GAME = g;
+// ---------- Views: #<game> is the top list, #<game>/mods/<id> ranks the mods that require <id> ----------
+let LIB = null, mainSaved = null;
+const parseHash = () => { const [d = "", , id = ""] = location.hash.slice(1).split("/");
+  return { domain: d.toLowerCase(), lib: /^\d+$/.test(id) ? +id : null }; };
+
+function setHeader() {
+  $("crumb").hidden = !LIB; $("libInfo").hidden = LIB?.deps == null;
+  document.body.classList.toggle("lib-mode", !!LIB);
+  if (LIB) {
+    $("crumb").href = "#" + GAME.domainName; $("crumbText").textContent = `${GAME.name} top mods`;
+    $("h1a").textContent = "Mods using"; $("h1b").textContent = LIB.name || `mod ${LIB.id}`;
+    document.title = `Mods using ${LIB.name || LIB.id} · ${GAME.name}`;
+  } else {
+    $("h1a").textContent = GAME.name; $("h1b").textContent = "Top Mods";
+    document.title = `${GAME.name} Mod Charts`;
+  }
+}
+
+function setLibInfo(days) {
+  const L = LIB, url = `https://www.nexusmods.com/${GAME.domainName}/mods/${L.id}`;
+  $("libInfo").innerHTML = `<span>${icon("puzzle")}Required by <b>${fmt(L.deps)}</b> ${GAME.name} mods${L.otherGames ? ` (+${fmt(L.otherGames)} on other games)` : ""}</span>
+    <span>${icon("download")}<b>${fmt(L.dl)}</b> downloads of ${esc(L.name)} in ${days} day${days > 1 ? "s" : ""} · ${short(L.total || 0)} total</span>
+    <span><a href="${url}" target="_blank" rel="noopener">Open on Nexus</a></span>`;
+  $("libInfo").hidden = false;
+}
+
+async function setLib(id) {
+  if ((LIB?.id ?? null) === id) return;
+  await stopRun();
+  if (id == null) {
+    LIB = null; setHeader();
+    if (mainSaved) { state = mainSaved; mainSaved = null; showState(); status(""); }
+    else { state = { ...state, mods: [] }; $("toolbar").hidden = true; emptyForGame(); status(""); }
+    return;
+  }
+  if (!LIB) mainSaved = state.mods.length ? state : null;
+  LIB = { id }; setHeader();
+  state = { ...state, mods: [] }; $("toolbar").hidden = true; $("q").value = ""; $("cat").value = "";
+  scrollTo({ top: 0 });
+  run();
+}
+
+async function selectGame(g, lib = null) {
+  await stopRun();
+  GAME = g; LIB = null; mainSaved = null;
   $("game").value = ""; $("game").blur();
-  $("gameName").textContent = g.name;
-  document.title = `${g.name} Mod Charts`;
-  history.replaceState(null, "", "#" + g.domainName);
-  state.mods = []; $("toolbar").hidden = true;
+  setHeader();
+  history.replaceState(null, "", "#" + g.domainName + (lib ? `/mods/${lib}` : ""));
+  state = { ...state, mods: [] }; $("toolbar").hidden = true;
   emptyForGame();
   status("Checking latest stats day…");
   try {
@@ -851,15 +1010,17 @@ async function selectGame(g) {
     if (!$("preset").value) $("preset").value = "7";
     applyPreset();
     status(`${fmt(totals.length)} mods have download stats.`);
-  } catch (e) { status("Could not load stats for this game: " + e.message, null, true); }
+  } catch (e) { return status("Could not load stats for this game: " + e.message, null, true); }
+  if (lib) await setLib(lib);
 }
 
 addEventListener("hashchange", () => {
-  const d = location.hash.slice(1);
-  if (d && d !== GAME.domainName) selectGameByDomain(d);
+  const { domain, lib } = parseHash();
+  if (domain && domain !== GAME.domainName) selectGameByDomain(domain, lib);
+  else setLib(lib);
 });
-selectGameByDomain(location.hash.slice(1) || "cyberpunk2077");
-$("run").onclick = runLive;
+{ const { domain, lib } = parseHash(); selectGameByDomain(domain || "cyberpunk2077", lib); }
+$("run").onclick = run;
 // Library choice: remembered per browser, and it changes the ranking itself, so a shown list needs a re-fetch.
 try { const saved = localStorage.getItem("pref:lib"); if (saved) document.querySelector(`input[name=lib][value=${saved}]`).checked = true; } catch {}
 libRadios().forEach(r => r.addEventListener("change", () => {
@@ -869,7 +1030,7 @@ libRadios().forEach(r => r.addEventListener("change", () => {
 $("csv").onchange = e => e.target.files[0] && loadCSV(e.target.files[0]);
 try { const v = localStorage.getItem("pref:libview"); if (v) $("libview").value = v; } catch {}
 $("libview").addEventListener("change", () => { try { localStorage.setItem("pref:libview", $("libview").value); } catch {} });
-["q", "cat", "sort", "adult", "libview"].forEach(id => $(id).addEventListener("input", render));
+["q", "cat", "tag", "sort", "adult", "libview"].forEach(id => $(id).addEventListener("input", render));
 // ---------- Back to top + sticky toolbar ----------
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let scrollTick = false;

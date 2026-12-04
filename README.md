@@ -67,6 +67,15 @@ Libraries are ranked like any mod and marked with a cyan border and a LIBRARY ba
 
 Libraries are left out of the ranking itself, and you still get N mods. The cutoff becomes the Nth best **non-library**, so the scan runs until N of them are found. Only mods that could make the list get classified (50 per request), and flags are cached for the day.
 
+### Mods using a library
+
+`index.html#<game>/mods/<id>` (e.g. `#baldursgate3/mods/944`) lists every mod that requires mod `<id>`, ranked by downloads in the chosen range. Open it by:
+
+- clicking the puzzle "required by" count on any card
+- pasting a Nexus mod URL into the game box and pressing Enter
+
+The header shows how many mods require it and its own downloads in the range. Dependents come from `modsRequiringThisMod` (80 per request). Dependents on other games are counted but not ranked. "Show top" limits the cards; every dependent is still counted.
+
 ## Caching
 
 Per-mod window sums are cached in `localStorage` per game + range + day. Same range on the same day re-runs instantly. Older days are pruned on load.

@@ -1,6 +1,10 @@
 # Nexus Popular Mods
 
+**▶ Open the app: https://dcindori.github.io/nexus-popular-mods/**
+
 Most downloaded Nexus Mods mods over any date range, for any game. Inspired by the Nexus Mods tab on [SteamDB](https://steamdb.info) game pages (e.g. [Starfield](https://steamdb.info/app/1716740/mods/)).
+
+**Find the most popular mods that need a certain library:** click the blue puzzle icon on a library mod's card (the number next to it is how many mods require it). You get every mod that requires that library, ranked by downloads in your date range. Example: [mods that require BG3 mod 944](https://dcindori.github.io/nexus-popular-mods/#baldursgate3/mods/944). [More below](#mods-using-a-library).
 
 ## Why this exists
 
